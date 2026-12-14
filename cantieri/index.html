@@ -51,6 +51,9 @@ details.grp>summary{list-style:none;cursor:pointer;color:#fff;font-weight:700;fo
 details.grp>summary::-webkit-details-marker{display:none}
 details.grp>summary::before{content:'▾';margin-right:8px}details.grp:not([open])>summary::before{content:'▸'}
 details.grp>summary span{background:rgba(255,255,255,.25);border-radius:9px;padding:0 8px;margin-left:auto}
+.tag.aq{background:#efe7f7;border-color:#b9a1e6;color:#4b2f7a}
+table.aqt{width:100%;border-collapse:collapse;font-size:13px}table.aqt th{text-align:left;font-weight:600;color:var(--mut);border-bottom:1px solid var(--ln);padding:4px 6px}
+table.aqt td{padding:5px 6px;border-bottom:1px solid var(--ln)}table.aqt tr[data-ca]{cursor:pointer}table.aqt tr[data-ca]:hover{background:var(--soft)}table.aqt tr.on{background:#f3e4de}
 .tag.F{background:var(--br);color:#fff;border-color:var(--br)}
 .tag.late{background:var(--err);color:#fff;border-color:var(--err)}
 .tag.soon{background:var(--warn);color:#fff;border-color:var(--warn)}
@@ -77,7 +80,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 6 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 7 · © 2026 Nicola Fadini</span>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
   <button id="bRub">Rubrica</button>
@@ -138,7 +141,7 @@ const SUB_C=['FOTO','IMMAGINI','SCHEDE ED ELENCHI','SEZIONI','TAVOLE','MATRIX'];
 const LINKS=[['Taccuino di scavo','https://nicolafadini66.github.io/taccuino/'],['Taccuino sondaggi','https://nicolafadini66.github.io/Taccuino-Sondaggi/'],['Matrix di Harris','https://claude.ai/artifact/D9NCupXzAzTCvq2UoEGSQy']];
 const COMM=['Streicher','Romagna Acque','IEME srl','Provincia FC','Comune di Ferrara','Bakery Spa','Orogel','CADF - Porto Garibaldi','IGT','Università di Ferrara','Capriello','Comune di Forlì','Medri Costruzioni'];
 
-let D={versione:3,cantieri:[],liste:{committenti:COMM.slice(),soci:[]},rubrica:[]};
+let D={versione:3,cantieri:[],liste:{committenti:COMM.slice(),soci:[]},rubrica:[],accordi:[]};
 let root=null,nas=null,cur=null,tab='dati',fChi='FADINI',dirty=false;
 
 /* ---------- archivio handle (IndexedDB) ---------- */
@@ -157,7 +160,7 @@ async function count(h,depth=0){let f=0,b=0;if(!h)return {f,b};for await(const [
 const mb=b=>b>1e9?(b/1e9).toFixed(1)+' GB':b>1e6?(b/1e6).toFixed(0)+' MB':Math.round(b/1e3)+' KB';
 
 /* ---------- dati ---------- */
-async function load(){const t=await readText(root,DBFILE);if(t){try{const j=JSON.parse(t);D={versione:3,cantieri:j.cantieri||[],liste:{committenti:[...new Set([...(j.liste?.committenti||[]),...COMM])],soci:j.liste?.soci||[]},rubrica:j.rubrica||[]};migraStati(j.versione||1)}catch{toast('Il file '+DBFILE+' non si legge: non lo tocco');root=null}}}
+async function load(){const t=await readText(root,DBFILE);if(t){try{const j=JSON.parse(t);D={versione:3,cantieri:j.cantieri||[],liste:{committenti:[...new Set([...(j.liste?.committenti||[]),...COMM])],soci:j.liste?.soci||[]},rubrica:j.rubrica||[],accordi:j.accordi||[]};migraStati(j.versione||1)}catch{toast('Il file '+DBFILE+' non si legge: non lo tocco');root=null}}}
 function migraStati(v){if(v>=3)return;const y=new Date().getFullYear();let n=0;
   for(const c of D.cantieri){const o=c.stato;c.stato=stOf(c);
     if(c.stato==='in corso'&&c.chi==='FADINI'){if(/000-DA FARE/i.test(c.cartella||''))c.stato='chiuso – relazione da fare';else if(+c.anno<y)c.stato='consegnato'}
@@ -198,11 +201,11 @@ $('#fSt').value='';
 $('#fChi').onclick=e=>{const b=e.target.closest('button');if(!b)return;fChi=b.dataset.v;document.querySelectorAll('#fChi button').forEach(x=>x.classList.toggle('on',x===b));renderList()};
 $('#fQ').oninput=renderList;$('#fSt').onchange=renderList;
 function renderList(){const q=$('#fQ').value.toLowerCase(),st=$('#fSt').value;
-  const L=D.cantieri.filter(c=>(!fChi||c.chi===fChi)&&(!st||(st==='aperti'?!['consegnato','non affidato'].includes(stOf(c)):stOf(c)===st))&&(!q||[c.localita,c.nome,c.committente,c.socio].join(' ').toLowerCase().includes(q)))
+  const L=D.cantieri.filter(c=>(!fChi||c.chi===fChi)&&(!st||(st==='aperti'?!['consegnato','non affidato'].includes(stOf(c)):stOf(c)===st))&&(!q||[c.localita,c.nome,c.committente,c.socio,aqOf(c)?.nome].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>(b.anno||0)-(a.anno||0)||cmp(nomeC(a),nomeC(b)));
   const item=c=>{const s=scad(c);return `<div class="it${c.id===cur?' on':''}" data-id="${c.id}" style="border-left:5px solid ${STCOL[stOf(c)]}"><b>${esc(nomeC(c))}</b>
     <span class="mut">${esc(c.committente||'committente da indicare')} · ${esc(c.anno||'')}</span>
-    <span>${stTag(c)}<span class="tag${c.chi==='FADINI'?' F':''}">${esc(etich(c))}</span>${s?`<span class="tag ${s}">${s==='late'?'relazione scaduta':'scadenza '+fd(c.dScad)}</span>`:''}</span></div>`};
+    <span>${stTag(c)}<span class="tag${c.chi==='FADINI'?' F':''}">${esc(etich(c))}</span>${aqOf(c)?`<span class="tag aq">AQ ${esc(aqOf(c).nome)}${c.caN?' · n. '+esc(c.caN):''}</span>`:''}${s?`<span class="tag ${s}">${s==='late'?'relazione scaduta':'scadenza '+fd(c.dScad)}</span>`:''}</span></div>`};
   $('#list').innerHTML=L.length?ORD.map(v=>{const g=L.filter(c=>stOf(c)===v);if(!g.length)return '';
     return `<details class="grp" ${v==='consegnato'||v==='non affidato'?'':'open'}><summary style="background:${STCOL[v]}">${v} <span>${g.length}</span></summary>${g.map(item).join('')}</details>`}).join(''):`<p class="mut" style="padding:14px">${root?'Nessun cantiere con questi filtri.':'Collega la cartella AKANTHOS per iniziare.'}</p>`;
   $('#list').querySelectorAll('.it').forEach(el=>el.onclick=()=>{cur=el.dataset.id;tab='dati';renderAll()})}
@@ -239,6 +242,43 @@ async function nuovaFase(c){const fs=fasiOf(c),n=Math.max(...fs.map(x=>x.fase||1
 function fasiBox(c){const fs=fasiOf(c);if(fs.length<2)return '';
   return `<div class="card fasi"><h3 style="margin-top:0">Fasi dell'intervento</h3><div class="row">${fs.map(x=>`<button data-fase="${x.id}" class="${x.id===c.id?'pr':''}" style="border-left:5px solid ${STCOL[stOf(x)]}">${x.fase||1}ª fase · ${esc(x.anno||'')} · ${esc(stOf(x))}</button>`).join('')}</div></div>`}
 
+/* ---------- accordi quadro e contratti applicativi ---------- */
+const eurN=v=>{const x=parseFloat(String(v||'').replace(/\./g,'').replace(',','.'));return isFinite(x)?x:0};
+const eurF=v=>v.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+const aqOf=c=>(D.accordi||[]).find(a=>a.id===c.aq);
+const contrattiOf=a=>D.cantieri.filter(x=>x.aq===a.id).sort((p,q)=>(+p.caN||0)-(+q.caN||0)||cmp(nomeC(p),nomeC(q)));
+async function editAccordo(a,c){const nuovo=!a;a=a||{id:uid(),committente:c?.committente||''};
+  const ok=await ask2(nuovo?'Nuovo accordo quadro':'Accordo quadro',`<div class="grid">
+   <div><label class="f">Nome breve</label><input id="aqN" value="${esc(a.nome||'')}" placeholder="es. Regione Emilia-Romagna 2025-2027"></div>
+   <div><label class="f">Committente</label><input id="aqC" value="${esc(a.committente||'')}"></div>
+   <div><label class="f">CIG dell'accordo</label><input id="aqG" value="${esc(a.cig||'')}"></div>
+   <div><label class="f">Determina / repertorio</label><input id="aqD" value="${esc(a.det||'')}"></div>
+   <div><label class="f">Importo massimo (€)</label><input id="aqI" value="${esc(a.importo||'')}"></div>
+   <div><label class="f">Valido dal</label><input id="aqDa" type="date" value="${esc(a.dal||'')}"></div>
+   <div><label class="f">Valido fino al</label><input id="aqAl" type="date" value="${esc(a.al||'')}"></div></div>
+   <label class="f" style="margin-top:8px">Note</label><textarea id="aqNo" rows="2">${esc(a.note||'')}</textarea>`);
+  if(!ok)return null;
+  Object.assign(a,{nome:$('#aqN').value.trim()||$('#aqC').value.trim()||'Accordo quadro',committente:$('#aqC').value.trim(),cig:$('#aqG').value.trim(),det:$('#aqD').value.trim(),importo:$('#aqI').value.trim(),dal:$('#aqDa').value,al:$('#aqAl').value,note:$('#aqNo').value.trim()});
+  if(nuovo)D.accordi.push(a);if(a.committente&&!D.liste.committenti.includes(a.committente))D.liste.committenti.push(a.committente);save();return a}
+async function nuovoContratto(c){const a=aqOf(c);if(!a)return;const n=Math.max(0,...contrattiOf(a).map(x=>+x.caN||0))+1;
+  const ok=await ask2(`Contratto applicativo n. ${n}`,`<p class="mut">Accordo quadro «${esc(a.nome)}». Committente, referenti, Soprintendenza e chi lo segue vengono copiati da «${esc(nomeC(c))}».</p><div class="grid"><div><label class="f">Località</label><input id="nL" value="${esc(c.localita||'')}"></div><div><label class="f">Cantiere</label><input id="nN" placeholder="es. Ippodromo"></div>
+   <div><label class="f">Anno</label><input id="nA" type="number" value="${new Date().getFullYear()}"></div><div><label class="f">Chi lo segue</label><select id="nC">${['PREVENTIVO','FADINI','di altri'].map(x=>`<option ${x===c.chi?'selected':''}>${x}</option>`).join('')}</select></div></div>`);
+  if(!ok)return;const v=window.__new;if(!v.localita&&!v.nome)return;
+  const nc={id:uid(),...v,aq:a.id,caN:String(n),dPrev:oggi(),upd:Date.now()};
+  for(const k of ['committente','socio','tipo','referente','email','tel','sopr','ufficio'])if(c[k]&&!nc[k])nc[k]=c[k];
+  nc.stato=nc.chi==='PREVENTIVO'?'preventivo':'affidato';D.cantieri.push(nc);cur=nc.id;tab='dati';save();renderAll();toast(`Creato il contratto applicativo n. ${n}: crea la sua cartella dalla scheda «Cartelle»`)}
+function aqBox(c){const opts=(D.accordi||[]).map(a=>`<option value="${a.id}" ${a.id===c.aq?'selected':''}>${esc(a.nome)}</option>`).join('');
+  const a=aqOf(c);let det='';
+  if(a){const cs=contrattiOf(a),tot=cs.reduce((t,x)=>t+eurN(x.importo),0),max=eurN(a.importo);
+    det=`<div class="mut" style="margin:8px 0">${[a.committente,a.cig?'CIG '+a.cig:'',a.det,a.al?'valido fino al '+fd(a.al):''].filter(Boolean).map(esc).join(' · ')}</div>
+     <table class="aqt"><tr><th>N.</th><th>Cantiere</th><th>Anno</th><th>Stato</th><th style="text-align:right">Importo</th></tr>
+     ${cs.map(x=>`<tr data-ca="${x.id}" class="${x.id===c.id?'on':''}"><td>${esc(x.caN||'–')}</td><td>${esc(nomeC(x))}</td><td>${esc(x.anno||'')}</td><td><span class="tag st" style="background:${STCOL[stOf(x)]};border-color:${STCOL[stOf(x)]}">${esc(stOf(x))}</span></td><td style="text-align:right">${x.importo?eurF(eurN(x.importo)):'–'}</td></tr>`).join('')}
+     <tr><td></td><td colspan="3"><b>Totale contratti</b>${max?' · residuo sull\'accordo':''}</td><td style="text-align:right"><b>${eurF(tot)}</b>${max?`<br><span class="${max-tot<0?'no':'mut'}">${eurF(max-tot)}</span>`:''}</td></tr></table>`}
+  return `<div class="card"><h3 style="margin-top:0">Accordo quadro</h3><div class="grid">
+    <div><label class="f" for="xAq">Fa parte di</label><select id="xAq"><option value="">— nessuno —</option>${opts}<option value="__new">+ Nuovo accordo quadro…</option></select></div>
+    ${c.aq?F('caN','Contratto applicativo n.',c.caN):''}</div>${det}
+    ${a?`<div class="row" style="margin-top:10px"><button id="xCa" class="pr">+ Nuovo contratto applicativo</button><button id="xAqE">Modifica accordo</button></div>`:''}</div>`}
+
 function tDati(c){
   $('#tb').innerHTML=`${fasiBox(c)}<div class="card"><div class="grid">
    ${F('localita','Località',c.localita)}${F('nome','Cantiere',c.nome)}${F('anno','Anno',c.anno,'number','min="2000" max="2100"')}
@@ -249,6 +289,7 @@ function tDati(c){
    ${S('committente','Committente',c.committente,D.liste.committenti.slice().sort(cmp),true)}${F('referente','Referente',c.referente)}${F('email','Email / PEC',c.email)}${F('tel','Telefono',c.tel)}
    ${F('indirizzo','Indirizzo del cantiere',c.indirizzo)}${F('cig','Determina / CIG / ordine',c.cig)}${F('importo','Importo offerto (€)',c.importo)}
   </div></div>
+  ${aqBox(c)}
   <div class="card"><h3 style="margin-top:0">Date</h3><div class="grid">
    ${F('dPrev','Preventivo inviato',c.dPrev,'date')}${F('dAff','Affidamento',c.dAff,'date')}${F('dInizio','Inizio lavori',c.dInizio,'date')}${F('dFine','Fine lavori',c.dFine,'date')}
    ${c.chi==='FADINI'?F('dScad','Scadenza relazione',c.dScad,'date')+F('dCons','Relazione consegnata',c.dCons,'date'):''}
@@ -256,6 +297,10 @@ function tDati(c){
   <div class="card"><label class="f" for="x_note">Note</label><textarea id="x_note" data-k="note" rows="4">${esc(c.note||'')}</textarea></div>
   <div class="row" style="margin-top:14px;justify-content:space-between"><div class="row">${LINKS.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener"><button>${t}</button></a>`).join('')}</div><div class="row"><button id="xFase" class="pr">+ Nuova fase</button><button id="xDel">Elimina dall'elenco</button></div></div>`;
   $('#xFase').onclick=()=>nuovaFase(c);
+  $('#xAq').onchange=async e=>{let v=e.target.value;if(v==='__new'){const a=await editAccordo(null,c);v=a?a.id:(c.aq||'')}c.aq=v||undefined;if(c.aq&&!c.caN)c.caN=String(Math.max(0,...D.cantieri.filter(x=>x.aq===c.aq&&x!==c).map(x=>+x.caN||0))+1);save();renderAll()};
+  if($('#xCa'))$('#xCa').onclick=()=>nuovoContratto(c);
+  if($('#xAqE'))$('#xAqE').onclick=async()=>{if(await editAccordo(aqOf(c),c))renderAll()};
+  $('#tb').querySelectorAll('[data-ca]').forEach(r=>r.onclick=()=>{if(r.dataset.ca!==c.id){cur=r.dataset.ca;tab='dati';renderAll()}});
   $('#tb').querySelectorAll('[data-fase]').forEach(b=>b.onclick=()=>{cur=b.dataset.fase;tab='dati';renderAll()});
   $('#tb').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{const k=el.dataset.k,v=el.value.trim(),old=c[k];c[k]=v;c.upd=Date.now();
     if(k==='committente'&&v&&!D.liste.committenti.includes(v))D.liste.committenti.push(v);
