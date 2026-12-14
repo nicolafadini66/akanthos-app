@@ -190,7 +190,7 @@ th.cat,td.cat{background:var(--cb)} th.cat{color:var(--cc);border-bottom:3px sol
 
 <div class="wrap">
   <header class="top">
-    <div class="brand">Presenze cantiere<small>Akanthos · versione 5 · <button type="button" class="linkbtn" id="vers" data-act="versione">Versione completa</button></small></div>
+    <div class="brand">Presenze cantiere<small>Akanthos · versione 6 · <button type="button" class="linkbtn" id="vers" data-act="versione">Versione completa</button></small></div>
     <div class="sync" id="sync"><span class="dot"></span><span>Collegamento…</span></div>
   </header>
   <nav class="tabs" id="tabs"></nav>
@@ -347,7 +347,12 @@ const TKEYS = [["I", "I liv. €/ora"], ["III", "III liv. €/ora"], ["gI", "I l
 const FATT = [["ente", "Ente / ragione sociale"], ["ufficio", "Ufficio o servizio"], ["indirizzo", "Indirizzo"], ["cf", "Codice fiscale / P.IVA"],
   ["sdi", "Codice univoco ufficio (SDI)", "6 caratteri per la PA, 7 per i privati"], ["email", "PEC o email per la copia di cortesia"], ["determina", "Numero determina / contratto"],
   ["dataDet", "Data determina"], ["oggetto", "Oggetto"], ["cig", "CIG"], ["cup", "CUP"], ["impegno", "Impegno di spesa"], ["rup", "RUP"],
-  ["importo", "Importo affidato € (IVA esclusa)"], ["split", "Scissione dei pagamenti (split payment)"]];
+  ["importo", "Importo affidato € (IVA esclusa)"],
+  ["quotaNome", "Parte dell'affidamento spostata su un altro intervento: quale", "es. Giardino Massari"], ["quota", "Importo di quella parte € (relazione compresa)"],
+  ["fatturatoImp", "Già fatturato a importo € (fatture non segnate sulle giornate)"], ["split", "Scissione dei pagamenti (split payment)"]];
+const NUMF = ["importo", "quota", "fatturatoImp"];
+/* affidato al netto della parte spostata su un altro intervento dello stesso committente */
+const affNetto = c => Math.max(0, num(c?.fattura?.importo) - num(c?.fattura?.quota));
 const modoCant = id => cantiereById(id)?.tariffazione === "giornate" ? "giornate" : "ore";
 const unitOf = e => e.unita || modoCant(e.cantiereId);
 const uLbl = u => u === "giornate" ? "gg" : "h";
@@ -839,18 +844,21 @@ function fattureOf(c) {
 function situazione(c) {
   const all = S.entries.filter(e => e.cantiereId === c.id), fatt = all.filter(e => e.contabilizzato), aperte = all.filter(e => !e.contabilizzato);
   const vF = sumEntries(fatt).tot, vA = sumEntries(aperte).tot, corpo = corpoOf(all).reduce((a, r) => a + r.eur, 0), rel = relazioniOf(all).reduce((a, r) => a + r.eur, 0);
-  const aff = num(c.fattura?.importo), fine = vF + vA + corpo + rel;
-  return {n: all.length, nF: fatt.length, nA: aperte.length, vF, vA, corpo, rel, aff, fine, res: aff - fine, entroAff: aff ? Math.max(0, Math.min(vA + corpo, aff - vF)) : vA + corpo};
+  const fd = c.fattura || {}, affL = num(fd.importo), quota = num(fd.quota), aff = affNetto(c), fine = vF + vA + corpo + rel;
+  const fI = num(fd.fatturatoImp), fattTot = vF + fI, daF = Math.max(0, vF + vA + corpo - fattTot);
+  return {n: all.length, nF: fatt.length, nA: aperte.length, vF, vA, corpo, rel, affL, quota, quotaNome: fd.quotaNome || "altro intervento", fI, fattTot, daF, aff, fine, res: aff - fine,
+    entroAff: aff ? Math.max(0, Math.min(daF, aff - fattTot)) : daF};
 }
 function fattTab(c) {
   const F = fattureOf(c), ap = S.entries.filter(e => e.cantiereId === c.id && !e.contabilizzato).sort((a, b) => a.data.localeCompare(b.data));
-  if (!F.length && !ap.length) return "";
+  if (!F.length && !ap.length) return ""; const fI = num(c.fattura?.fatturatoImp);
   return `<h3 style="margin-top:14px">Fatture e statini</h3>
   <div class="tablewrap"><table class="sum"><thead><tr><th>Fattura n.</th><th>Statini</th><th>Periodo</th><th class="n">Importo giornate</th><th></th></tr></thead><tbody>
   ${F.map(f => `<tr><td><input class="fnum" data-fnum="${esc(f.k)}" value="${esc(f.numero)}" placeholder="es. 1_2027" style="width:9em"></td>
     <td>${esc(f.statini)}</td><td>${esc(f.periodo)}<div class="muted" style="font-size:12px">${dmy(f.da)} – ${dmy(f.a)} · ${f.es.length} gg</div></td><td class="n">${money(f.tot)}</td>
     <td><button class="btn" data-act="f-annulla" data-fk="${esc(f.k)}" title="Torna da fatturare">↺</button></td></tr>`).join("")}
-  ${ap.length ? `<tr style="background:var(--c-sicur-bg)"><td><b>da fatturare</b></td><td>${esc(statiniTxt(c.id, ap))}</td><td>${esc(periodoTxt(ap[0].data, ap[ap.length - 1].data))}<div class="muted" style="font-size:12px">${dmy(ap[0].data)} – ${dmy(ap[ap.length - 1].data)} · ${ap.length} gg</div></td><td class="n">${money(sumEntries(ap).tot)}</td><td></td></tr>` : ""}
+  ${fI ? `<tr><td colspan="3">Fatturato a importo (fatture non segnate sulle giornate)</td><td class="n">${money(fI)}</td><td></td></tr>` : ""}
+  ${ap.length ? `<tr style="background:var(--c-sicur-bg)"><td><b>${fI ? "giornate non segnate" : "da fatturare"}</b></td><td>${esc(statiniTxt(c.id, ap))}</td><td>${esc(periodoTxt(ap[0].data, ap[ap.length - 1].data))}<div class="muted" style="font-size:12px">${dmy(ap[0].data)} – ${dmy(ap[ap.length - 1].data)} · ${ap.length} gg</div></td><td class="n">${money(sumEntries(ap).tot)}</td><td></td></tr>` : ""}
   </tbody></table></div>
   <div class="muted" style="font-size:12px">Per fatturare: in alto scegli il periodo e «Solo giornate non ancora contabilizzate», poi in fondo scrivi il numero della fattura e segna le giornate. Il numero si può correggere qui; ↺ riporta le giornate tra quelle da fatturare.</div>`;
 }
@@ -858,21 +866,21 @@ function situazioneBox(c) {
   const x = situazione(c); if (!x.n) return "";
   const kpi = (l, v, sub, cls = "") => `<div class="kpi ${cls}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
   const pct = v => x.fine ? Math.max(0, v / Math.max(x.fine, x.aff) * 100) : 0;
-  const bar = `<div class="sitbar">${[[x.vF, "var(--ok)", "fatturato"], [x.vA + x.corpo, "var(--accent)", "da fatturare"], [x.rel, "var(--lv3)", "relazione prevista"]].map(([v, col, t]) => v ? `<span style="width:${pct(v)}%;background:${col}" title="${t}: ${money(v)}"></span>` : "").join("")}
+  const bar = `<div class="sitbar">${[[Math.min(x.fattTot, x.vF + x.vA + x.corpo), "var(--ok)", "fatturato"], [x.daF, "var(--accent)", "da fatturare"], [x.rel, "var(--lv3)", "relazione prevista"]].map(([v, col, t]) => v ? `<span style="width:${pct(v)}%;background:${col}" title="${t}: ${money(v)}"></span>` : "").join("")}
     ${x.aff ? `<i style="left:${Math.min(100, pct(x.aff))}%" title="affidato ${money(x.aff)}"></i>` : ""}</div>`;
   return `<section class="card"><h3>Situazione del cantiere · ${esc(c.nome)}</h3>
     <div class="muted" style="font-size:13px">Su tutte le ${x.n} giornate registrate, indipendentemente dal periodo scelto qui sopra.</div>
     <div class="kpis">
-      ${x.aff ? kpi("Affidato", money(x.aff), esc(c.fattura?.determina ? "det. " + c.fattura.determina : "importo IVA esclusa")) : kpi("Affidato", "—", "manca l'importo in Impostazioni → cantiere")}
-      ${kpi("Già fatturato", money(x.vF), `${x.nF} giornat${x.nF === 1 ? "a" : "e"} contabilizzat${x.nF === 1 ? "a" : "e"}`)}
-      ${kpi("Da fatturare", money(x.vA + x.corpo), `${x.nA} giornat${x.nA === 1 ? "a" : "e"}${x.corpo ? " + voci a corpo " + money(x.corpo) : ""}`)}
+      ${x.aff ? kpi("Affidato per questo cantiere", money(x.aff), x.quota ? `${money(x.affL)} meno ${money(x.quota)} per ${esc(x.quotaNome)}` : esc(c.fattura?.determina ? "det. " + c.fattura.determina : "importo IVA esclusa")) : kpi("Affidato", "—", "manca l'importo in Impostazioni → cantiere")}
+      ${kpi("Già fatturato", money(x.fattTot), [x.nF ? `${x.nF} giornat${x.nF === 1 ? "a" : "e"} segnat${x.nF === 1 ? "a" : "e"}` : "", x.fI ? `${money(x.fI)} a importo` : ""].filter(Boolean).join(" + ") || "nulla")}
+      ${kpi("Maturato da fatturare", money(x.daF), `lavoro svolto non ancora fatturato${x.corpo ? ", voci a corpo comprese" : ""}`)}
       ${x.rel ? kpi("Relazione finale (prevista)", money(x.rel), "si fattura a fine lavori") : ""}
       ${kpi("Totale a fine lavori", money(x.fine), "con la relazione", "big")}
     </div>
     ${bar}
     ${x.aff ? (x.res >= 0 ? `<div class="banner" style="background:var(--c-arch-bg)">Restano <b>${money(x.res)}</b> dell'affidamento dopo la relazione finale. Fatturabile adesso entro l'affidamento: <b>${money(x.entroAff)}</b>.</div>`
       : `<div class="banner" style="background:var(--c-sicur-bg)"><b>L'affidamento non basta:</b> a fine lavori mancano <b>${money(-x.res)}</b> da far affidare con l'integrazione finale${x.rel ? " (relazione compresa)" : ""}.
-        Fatturabile adesso entro l'affidamento attuale: <b>${money(x.entroAff)}</b>${x.vA + x.corpo > x.entroAff ? `; il resto (<b>${money(x.vA + x.corpo - x.entroAff)}</b>) va nei conteggi finali da presentare al committente` : ""}.</div>`) : ""}
+        Fatturabile adesso entro l'affidamento attuale: <b>${money(x.entroAff)}</b>${x.daF > x.entroAff ? `; il resto (<b>${money(x.daF - x.entroAff)}</b>) va nei conteggi finali da presentare al committente` : ""}.</div>`) : ""}
     ${fattTab(c)}
   </section>`;
 }
@@ -880,7 +888,7 @@ function viewConto() {
   const o = S.conto; if (!o.da) { const d = new Date(); o.da = iso(new Date(d.getFullYear(), d.getMonth(), 1)); o.a = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0)); }
   const list = contoList(), s = sumEntries(list), rows = monthRows(list), LK = linesOf(s).map(x => x.k), rel = [...corpoOf(list), ...(o.relazione ? relazioniOf(list) : [])];
   const fc1 = new Set(list.map(e => e.cantiereId)).size === 1 ? cantiereById(list[0].cantiereId) : (o.cantiere ? cantiereById(o.cantiere) : null);
-  const aff = fc1 && num(fc1.fattura?.importo) ? (() => { const imp = num(fc1.fattura.importo), prec = sumEntries(S.entries.filter(e => e.cantiereId === fc1.id && e.contabilizzato && !list.includes(e))).tot;
+  const aff = fc1 && affNetto(fc1) ? (() => { const imp = affNetto(fc1), prec = num(fc1.fattura?.fatturatoImp) + sumEntries(S.entries.filter(e => e.cantiereId === fc1.id && e.contabilizzato && !list.includes(e))).tot;
     return {imp, res: imp - prec - s.tot - rel.reduce((a, r) => a + r.eur, 0)}; })() : null;
   const voceNames = Object.keys(s.voci);
   const committenti = [...new Set(S.cfg.cantieri.map(c => c.committente).filter(Boolean))];
@@ -974,7 +982,7 @@ function viewImpostazioni() {
       </div>
       <details class="cfg"><summary>Dati per la fattura ${k.fattura?.cig ? `<span class="tag">CIG ${esc(k.fattura.cig)}</span>` : ""}</summary><div>
         ${FATT.map(([f, l, ph]) => f === "split" ? `<label class="toggle"><input type="checkbox" id="c-f-split-${k.id}" ${k.fattura?.split ? "checked" : ""}> ${l}</label>` :
-          `<label class="f">${l}<input id="c-f-${f}-${k.id}" ${f === "dataDet" ? 'type="date"' : f === "importo" ? 'inputmode="decimal"' : ""} value="${esc(f === "importo" ? (k.fattura?.importo ? String(k.fattura.importo).replace(".", ",") : "") : (k.fattura?.[f] || ""))}" placeholder="${esc(ph || "")}"></label>`).join("")}
+          `<label class="f">${l}<input id="c-f-${f}-${k.id}" ${f === "dataDet" ? 'type="date"' : NUMF.includes(f) ? 'inputmode="decimal"' : ""} value="${esc(NUMF.includes(f) ? (k.fattura?.[f] ? String(k.fattura[f]).replace(".", ",") : "") : (k.fattura?.[f] || ""))}" placeholder="${esc(ph || "")}"></label>`).join("")}
       </div></details>
       <div class="corpo">
         <b style="font-size:13px">Voci a corpo del cantiere</b> <span class="muted" style="font-size:12px">oneri sicurezza, presidi, trasporto mezzi: entrano nel conteggio economico una volta sola, senza segnarle nelle giornate</span>
@@ -1148,8 +1156,9 @@ async function makeStatiniPdf(PDFLib, data) {
       y -= 16; rect(x0, y, w - cV, 16, FILL); text("TOTALE (i.v.a. esclusa)", x0, y, w - cV, 16, {bold: true, size: 8, align: "center"});
       rect(x0 + w - cV, y, cV, 16, FILL); text(eur(r.tot), x0 + w - cV, y, cV, 16, {bold: true, size: 9, align: "center", color: RED});
       if (r.affidato) {
-        const rows = [["Importo affidato (IVA esclusa)", r.affidato], ["Già contabilizzato in precedenza", r.precedente || 0],
-          ...(r.fattPrec || []).map(f => [`di cui ${f.numero ? "fattura n. " + f.numero : "senza numero"} – ${f.statini}, ${f.periodo}`, f.tot]), ["Questo conteggio", r.tot], ["Residuo dell'affidamento", r.affidato - (r.precedente || 0) - r.tot]];
+        const rows = [...(r.quota ? [["Importo affidato con la determina (IVA esclusa)", r.affLordo], [`meno la parte destinata a ${r.quotaNome || "altro intervento"}`, -r.quota]] : []),
+          [r.quota ? "Importo affidato per questo cantiere" : "Importo affidato (IVA esclusa)", r.affidato], ["Già contabilizzato in precedenza", r.precedente || 0],
+          ...(r.fatturatoImp ? [["di cui fatturato a importo", r.fatturatoImp]] : []), ...(r.fattPrec || []).map(f => [`di cui ${f.numero ? "fattura n. " + f.numero : "senza numero"} – ${f.statini}, ${f.periodo}`, f.tot]), ["Questo conteggio", r.tot], ["Residuo dell'affidamento", r.affidato - (r.precedente || 0) - r.tot]];
         for (const [k, v] of rows) { y -= 11; rect(x0, y, w - cV, 11); text(k, x0, y, w - cV, 11, {size: 7, align: "right", color: GRAY}); rect(x0 + w - cV, y, cV, 11); text(eur(v), x0 + w - cV, y, cV, 11, {size: 7.5, align: "center", color: v < 0 ? RED : INK}); }
       }
     }
@@ -1256,9 +1265,9 @@ function riepilogoData(list, cantiereLbl, committente, periodo, importi, relaz, 
     ["Committente", [fd.ente, fd.ufficio].filter(Boolean).join(" – ")], ["Indirizzo", fd.indirizzo], ["C.F. / P.IVA", fd.cf],
     ["Codice univoco ufficio", fd.sdi], ["PEC / email", fd.email], ["Determina", fd.determina ? `n. ${fd.determina}${fd.dataDet ? " del " + dmy(fd.dataDet) : ""}` : ""],
     ["Oggetto", fd.oggetto], ["CIG", fd.cig], ["CUP", fd.cup], ["Impegno", fd.impegno], ["RUP", fd.rup], ["Note", fd.split ? "Scissione dei pagamenti (split payment, art. 17-ter DPR 633/72)" : ""]] : null;
-  const precedente = fc && num(fd.importo) ? sumEntries(S.entries.filter(e => e.cantiereId === fc.id && e.contabilizzato && !list.includes(e))).tot : 0;
+  const precedente = fc && num(fd.importo) ? num(fd.fatturatoImp) + sumEntries(S.entries.filter(e => e.cantiereId === fc.id && e.contabilizzato && !list.includes(e))).tot : 0;
   const fattPrec = fc && num(fd.importo) && !generale ? fattureOf(fc).map(f => ({numero: f.numero, statini: f.statini, periodo: f.periodo, tot: f.tot, es: f.es.filter(e => !list.includes(e))})).filter(f => f.es.length).map(f => ({...f, tot: sumEntries(f.es).tot})) : [];
-  return { fattPrec, generale: !!generale, cantiere: cantiereLbl, committente, periodo, importi, fattura: generale ? null : fattura, affidato: generale || !fc ? 0 : num(fd.importo), precedente, tot: s.tot + rel.reduce((a, r) => a + r.eur, 0), lines: pdfLines(s), voci: vociArr(s),
+  return { fattPrec, generale: !!generale, cantiere: cantiereLbl, committente, periodo, importi, fattura: generale ? null : fattura, affidato: generale || !fc ? 0 : affNetto(fc), affLordo: num(fd.importo), fatturatoImp: generale ? 0 : num(fd.fatturatoImp), quota: num(fd.quota), quotaNome: fd.quotaNome || "", precedente, tot: s.tot + rel.reduce((a, r) => a + r.eur, 0), lines: pdfLines(s), voci: vociArr(s),
     relazioni: rel.map(r => ({...r, lab: list.some(e => e.cantiereId !== r.cid) ? `${r.lab} (${r.cant})` : r.lab})) };
 }
 function totaliMesi(list) {
@@ -1448,7 +1457,7 @@ document.addEventListener("click", async ev => {
       k.tariffazione = $(`#c-modo-${id}`).value;
       k.tariffeVoci = {}; for (const v of S.cfg.voci) { const el = $(`#c-tv-${id}-${v.id}`); if (el && num(el.value)) k.tariffeVoci[v.id] = num(el.value); }
       k.chiuso = $(`#c-chiuso-${id}`).checked; k.cartella = $(`#c-dir-${id}`).value.trim();
-      k.fattura = {}; for (const [f] of FATT) { if (f === "split") k.fattura.split = $(`#c-f-split-${id}`).checked; else { const v = $(`#c-f-${f}-${id}`).value.trim(); k.fattura[f] = f === "importo" ? num(v) : v; } }
+      k.fattura = {}; for (const [f] of FATT) { if (f === "split") k.fattura.split = $(`#c-f-split-${id}`).checked; else { const v = $(`#c-f-${f}-${id}`).value.trim(); k.fattura[f] = NUMF.includes(f) ? num(v) : v; } }
       k.corpo = (k.corpo || []).map((v, i) => ({nome: $(`#c-cn-${id}-${i}`)?.value.trim() ?? v.nome, q: num($(`#c-cq-${id}-${i}`)?.value ?? v.q) || 1, prezzo: num($(`#c-cp-${id}-${i}`)?.value ?? v.prezzo)})).filter(v => v.nome);
       k.relazione = {modo: $(`#c-rzm-${id}`).value, importo: num($(`#c-rzi-${id}`).value), perc: num($(`#c-rzp-${id}`).value) || 20, tariffa: num($(`#c-rzt-${id}`).value)};
       try { await store.saveCfg(); toast("Cantiere salvato"); } catch (e) { toast(errMsg(e)); } render(); break; }
