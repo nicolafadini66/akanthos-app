@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 13 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 14 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
@@ -325,6 +325,90 @@ async function tPres(c){const tb=$('#tb');tb.innerHTML='<p class="mut">Leggo l\'
       toast(nuovo?'Creato in Presenze: lo trovi nella tendina dei cantieri (sul telefono, al prossimo aggiornamento)':'Aggiornato in Presenze');tPres(c)}
     catch(e){toast('Non riesco a scrivere in Presenze: '+e.message);b.disabled=false;b.textContent='Riprova'}}}
 
+/* ---------- collegamento con i Taccuini (solo per i cantieri in cui va Fadini) ---------- */
+const TAC={
+  scavo:{nome:'Taccuino di scavo',key:'taccuino-api',url:'https://script.google.com/macros/s/AKfycbzkUhOcQu30D9b6zGMEXKELU37J30rlg7SYTvGE673U4pbE42D3472zPMwLR7anJYTWCg/exec',app:'https://nicolafadini66.github.io/taccuino/',docs:null,at:0},
+  sondaggi:{nome:'Taccuino sondaggi',key:'ts-api',url:'https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec',app:'https://nicolafadini66.github.io/taccuino-sondaggi/',docs:null,at:0}};
+const tGet=k=>{try{const o=JSON.parse(localStorage.getItem(TAC[k].key))||{};return o.url&&o.url!==TAC[k].url?{}:o}catch{return {}}};
+const tSet=(k,o)=>{try{let cur={};try{cur=JSON.parse(localStorage.getItem(TAC[k].key))||{}}catch{}
+  if(cur.url&&cur.url!==TAC[k].url)return;localStorage.setItem(TAC[k].key,JSON.stringify({...cur,url:TAC[k].url,...o}))}catch{}};
+async function tLogin(k){let u=tGet(k).user?.username||pcGet().lastUser||'fadini',p='';
+  const ok=await ask2('Accesso al '+TAC[k].nome,`<p>Serve il tuo accesso al ${TAC[k].nome} (nome utente e PIN che usi nell'app). Lo chiedo una volta: poi Cantieri e il Taccuino sul PC lo condividono.</p>
+   <div class="grid"><div><label class="f" for="tU">Nome utente</label><input id="tU" value="${esc(u)}"></div><div><label class="f" for="tP">PIN</label><input id="tP" type="password" inputmode="numeric"></div></div>`,
+   ()=>{$('#tU').oninput=e=>u=e.target.value.trim();$('#tP').oninput=e=>p=e.target.value.trim();setTimeout(()=>$('#tP').focus(),50)});
+  if(!ok||!p)return false;
+  let j;try{j=await (await fetch(TAC[k].url,{method:'POST',body:JSON.stringify({action:'login',username:u,pin:p})})).json()}catch{toast('Nessuna connessione con il Taccuino');return false}
+  if(j.error){toast(TAC[k].nome+': '+j.error);return false}
+  tSet(k,{token:j.token,user:j.user,archivio:j.archivio});return true}
+async function tCall(k,action,payload={},retry=true){let A=tGet(k);
+  if(!A.token){if(!await tLogin(k))throw new Error('accesso al Taccuino non fatto');A=tGet(k)}
+  let r;try{r=await fetch(TAC[k].url,{method:'POST',body:JSON.stringify({action,token:A.token,...payload})})}catch{throw new Error('nessuna connessione con il Taccuino')}
+  const j=await r.json();
+  if(j.error){if(j.code==='unauthenticated'&&retry){tSet(k,{token:null});return tCall(k,action,payload,false)}throw new Error(j.error)}
+  return j}
+async function tLoad(k,force){const T=TAC[k];if(T.docs&&!force&&Date.now()-T.at<120000)return T.docs;
+  const j=await tCall(k,'pull',{since:0});const docs={};for(const d of j.docs||[])if(!d.deleted&&d.data&&!d.data.deleted)docs[d.path]=d.data;
+  T.docs=docs;T.at=Date.now();return docs}
+const tScavi=(k,docs)=>Object.entries(docs).filter(([p])=>p.startsWith('scavi/')).map(([p,d])=>({...d,id:p.slice(6),_nome:k==='scavo'?(d.nome||[d.localita,d.area].filter(Boolean).join(' – ')):[d.localita,d.cantiere].filter(Boolean).join(' – ')}));
+function tStat(k,docs,id){const of=pre=>Object.entries(docs).filter(([p,d])=>p.startsWith(pre)&&d.scavo===id).map(([,d])=>d);
+  const us=of('us/'),last=Math.max(0,...[...us,...of('trincee/'),...of('sezioni/')].map(d=>+(d.updated||d.updatedAt||d.createdAt||0)));
+  const st={us:us.filter(u=>(u.tipo||'US')!=='USM').length,usm:us.filter(u=>u.tipo==='USM').length,complete:us.filter(u=>u.stato==='completa').length,last};
+  if(k==='sondaggi'){st.trincee=of('trincee/').length;st.sezioni=of('sezioni/').length}
+  return st}
+const tStatTxt=(k,s)=>(k==='sondaggi'?`${s.trincee} trince${s.trincee===1?'a':'e'}, ${s.sezioni} sezion${s.sezioni===1?'e':'i'}, ${s.us} US`:`${s.us} US, ${s.usm} USM (${s.complete} schede complete)`)+(s.last?` · ultima modifica il ${new Date(s.last).toLocaleDateString('it-IT')}`:' · nessuna scheda ancora');
+const tTok=s=>new Set(String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').split(/[^a-z0-9]+/).filter(w=>w.length>3&&!['comune','controllo','corso','opera','fase','2024','2025','2026','2027'].includes(w)));
+const tacMatch=c=>{const mio=tTok([c.localita,c.nome].join(' '));return (k,docs)=>{const altri=new Set(D.cantieri.filter(y=>y!==c&&y.tac?.app===k).map(y=>y.tac.id));
+  return tScavi(k,docs).filter(x=>!altri.has(x.id)).map(x=>({x,n:[...tTok(x._nome)].filter(w=>mio.has(w)).length})).filter(o=>o.n>0).sort((a,b)=>b.n-a.n)}};
+async function tTac(c){const tb=$('#tb');
+  if(c.tacNo){tb.innerHTML=`<div class="card"><h3 style="margin-top:0">Taccuino</h3><p>Hai segnato che in questo cantiere <b>non vai tu</b>: le schede le tiene chi va sul campo, quindi niente Taccuino da collegare. Le presenze e la fattura restano nella scheda Presenze.</p><button id="tSi">Ci vado io: collega il Taccuino</button></div>`;
+    $('#tSi').onclick=()=>{c.tacNo=false;c.upd=Date.now();save();tTac(c)};return}
+  const t=c.tac||{};let k=t.app||(/sondagg|trince|controllo|corso d.opera|assistenza/i.test([c.nome,c.tipo,c.oggetto].join(' '))?'sondaggi':'scavo');
+  if(!t.app){tb.innerHTML='<p class="mut">Cerco lo scavo nei Taccuini…</p>';const mt=tacMatch(c);
+    for(const kk of [k,k==='scavo'?'sondaggi':'scavo'])if(tGet(kk).token){try{if(mt(kk,await tLoad(kk)).length){k=kk;break}}catch{}}}
+  tb.innerHTML=`<p class="mut">Leggo l'archivio del ${TAC[k].nome}…</p>`;
+  let docs;try{docs=await tLoad(k)}catch(e){tb.innerHTML=`<div class="card"><p>Non riesco a leggere il ${TAC[k].nome}: ${esc(e.message)}</p><div class="row"><button id="tRetry" class="pr">Riprova</button><button id="tAltro">Usa l'altro Taccuino</button></div></div>`;
+    $('#tRetry').onclick=()=>{TAC[k].docs=null;tTac(c)};$('#tAltro').onclick=()=>{c.tac={app:k==='scavo'?'sondaggi':'scavo'};c.upd=Date.now();save();tTac(c)};return}
+  const list=tScavi(k,docs).sort((a,b)=>a._nome.localeCompare(b._nome,'it')),ex=t.id&&t.app===k?list.find(x=>x.id===t.id):null;
+  const altri=new Set(D.cantieri.filter(y=>y!==c&&y.tac?.app===k).map(y=>y.tac.id));
+  const simili=ex?[]:tacMatch(c)(k,docs);
+  const st=ex?tStat(k,docs,ex.id):null,nomeNuovo=nomeC(c);
+  tb.innerHTML=`<div class="card"><h3 style="margin-top:0">Collegamento con il Taccuino</h3>
+   <div class="grid"><div><label class="f" for="tApp">Taccuino</label><select id="tApp"><option value="scavo"${k==='scavo'?' selected':''}>Taccuino di scavo (US e USM)</option><option value="sondaggi"${k==='sondaggi'?' selected':''}>Taccuino sondaggi (trincee e sezioni)</option></select></div>
+   <div><label class="f" for="tLink">Scavo nel Taccuino</label><select id="tLink"><option value="">— non collegato —</option>${list.map(x=>`<option value="${esc(x.id)}"${ex&&x.id===ex.id?' selected':''}>${esc(x._nome)}${x.anno?' · '+esc(x.anno):''}${altri.has(x.id)?' (già collegato a un altro cantiere)':''}</option>`).join('')}</select></div></div>
+   ${ex?`<p style="margin-bottom:0">Collegato a <b>${esc(ex._nome)}</b>: ${tStatTxt(k,st)}.</p>`:`<p class="mut" style="margin-bottom:0">Questo cantiere non è ancora collegato a uno scavo del ${TAC[k].nome}.</p>`}
+   ${simili.length?`<p class="wa">Forse c'è già: ${simili.slice(0,3).map(o=>`<button class="tLinkS" data-id="${esc(o.x.id)}">collega a «${esc(o.x._nome)}»</button>`).join(' ')}</p>`:''}
+   <div class="row" style="margin-top:10px">${ex?'':`<button id="tNew" class="pr">Crea «${esc(nomeNuovo)}» nel ${TAC[k].nome}</button>`}<a class="btn" href="${TAC[k].app}" target="_blank" rel="noopener"><button type="button">Apri il ${TAC[k].nome}</button></a><button id="tRef">Aggiorna i numeri</button></div>
+   ${ex?`<p class="mut" style="font-size:12px">Nel Taccuino scegli «${esc(ex._nome)}» dalla tendina degli scavi.</p>`:`<p class="mut" style="font-size:12px">Lo scavo nuovo prende località, cantiere e anno di questa scheda; dal telefono lo trovi già nella tendina degli scavi al prossimo aggiornamento. Il resto (ente, ufficio, responsabile scientifico) lo completi nel Taccuino.</p>`}</div>
+  <div class="card"><p style="margin:0">In questo cantiere non vai tu (va un collaboratore e tu fai solo la fattura)? <button id="tNo">Non ci vado io</button></p><p class="mut" style="font-size:12px;margin-bottom:0">Le presenze restano comunque nella scheda Presenze.</p></div>`;
+  const setLink=id=>{c.tac={app:k,id,nome:(list.find(x=>x.id===id)||{})._nome||''};if(!id)c.tac={app:k};c.upd=Date.now();save();tTac(c)};
+  $('#tApp').onchange=()=>{c.tac={app:$('#tApp').value};c.upd=Date.now();save();tTac(c)};
+  $('#tLink').onchange=()=>setLink($('#tLink').value);
+  tb.querySelectorAll('.tLinkS').forEach(b=>b.onclick=()=>setLink(b.dataset.id));
+  $('#tRef').onclick=()=>{TAC[k].docs=null;tTac(c)};
+  $('#tNo').onclick=()=>{c.tacNo=true;c.upd=Date.now();save();tTac(c)};
+  const nb=$('#tNew');if(nb)nb.onclick=async()=>{
+    if(list.some(x=>x._nome.toLowerCase()===nomeNuovo.toLowerCase()))return toast(`Nel ${TAC[k].nome} c'è già uno scavo «${nomeNuovo}»: collegalo dalla tendina.`);
+    nb.disabled=true;nb.textContent='Creo…';
+    try{const u=tGet(k).user?.username||'',now=Date.now(),id=(k==='scavo'?'s':'sc')+now.toString(36)+Math.random().toString(36).slice(2,7);
+      const anno=String(c.anno||new Date().getFullYear());
+      const data=k==='scavo'?{id,createdAt:now,updatedAt:now,localita:c.localita||'',area:c.nome||'',anno,nomeAnno:false,nome:nomeNuovo,...(u?{respId:u}:{})}
+        :{localita:c.localita||'',cantiere:c.nome||'',anno,updated:now,by:u};
+      const j=await tCall(k,'push',{ops:[{path:'scavi/'+id,data}]});if(j.refused&&j.refused.length)throw new Error('l\'archivio non lo accetta (serve il ruolo di responsabile o socio)');
+      c.tac={app:k,id,nome:nomeNuovo};c.upd=Date.now();save();TAC[k].docs=null;toast(`Creato «${nomeNuovo}» nel ${TAC[k].nome}`);tTac(c)}
+    catch(e){toast('Non riesco a creare lo scavo: '+e.message);nb.disabled=false;nb.textContent='Riprova'}}}
+async function tacBox(attivi){const box=$('#tBox');if(!box)return;
+  const miei=attivi.filter(c=>c.chi==='FADINI'&&['affidato','in corso','chiuso – relazione da fare'].includes(stOf(c))&&!c.tacNo);
+  const noLink=miei.filter(c=>!c.tac?.id&&stOf(c)!=='chiuso – relazione da fare'),righe=[];
+  for(const k of ['scavo','sondaggi']){const cs=miei.filter(c=>c.tac?.app===k&&c.tac.id);if(!cs.length||!tGet(k).token)continue;
+    try{const docs=await tLoad(k);for(const c of cs){const s=tStat(k,docs,c.tac.id);
+      if(stOf(c)==='chiuso – relazione da fare')righe.push(`<div class="it" data-go="${c.id}" style="cursor:pointer"><b>${esc(nomeC(c))}</b><span class="mut">${TAC[k].nome}</span><span class="wa">scavo chiuso, relazione da fare: ${tStatTxt(k,s)}</span></div>`);
+      else if(s.last&&giorniDa(new Date(s.last).toISOString().slice(0,10))>=30)righe.push(`<div class="it" data-go="${c.id}" style="cursor:pointer"><b>${esc(nomeC(c))}</b><span class="mut">${TAC[k].nome}</span><span class="mut">nessuna scheda da ${giorniDa(new Date(s.last).toISOString().slice(0,10))} giorni: il cantiere è fermo o va chiuso?</span></div>`)}}
+    catch(e){righe.push(`<p class="mut">${TAC[k].nome} non risponde: ${esc(e.message)}</p>`)}}
+  if(!$('#tBox'))return;
+  box.innerHTML=`<h3 style="margin-top:0">Taccuini ${righe.length?`<span class="tag">${righe.length}</span>`:''}</h3>${righe.join('')||'<p class="mut" style="margin:0">Niente da segnalare sui Taccuini collegati.</p>'}
+   ${noLink.length?`<p class="mut" style="font-size:12px;margin-bottom:0">Cantieri tuoi affidati o in corso senza Taccuino collegato: ${noLink.map(c=>`<a href="#" data-go="${c.id}">${esc(nomeC(c))}</a>`).join(', ')} (scheda Taccuino; se non ci vai tu, segnalo lì).</p>`:''}`;
+  box.querySelectorAll('[data-go]').forEach(el=>el.onclick=e=>{e.preventDefault();cur=el.dataset.go;tab='tac';renderAll()})}
+
 /* ---------- pagina «Da fare» ---------- */
 const giorniDa=s=>s?Math.floor((new Date(oggi())-new Date(s))/864e5):null;
 async function daFare(){const M=$('#main'),A=D.cantieri,attivi=A.filter(c=>!['consegnato','non affidato'].includes(stOf(c)));
@@ -341,10 +425,12 @@ async function daFare(){const M=$('#main'),A=D.cantieri,attivi=A.filter(c=>!['co
   ${sez('Preventivi da sollecitare',prev.length,prev.map(c=>riga(c,`inviato il ${fd(c.dPrev)}, ${giorniDa(c.dPrev)} giorni fa, nessuna risposta`,'wa')).join(''),'Nessun preventivo senza risposta da più di 30 giorni (conta quelli con la data di invio).')}
   ${sez('Fatture non ancora incassate',fatt.length,fatt.map(([c,f])=>riga(c,`fattura n. ${esc(f.numero||'?')} del ${fd(f.data)} · ${f.importo?eurF(eurN(f.importo)):'importo da inserire'} · ${giorniDa(f.data)} giorni`,giorniDa(f.data)>60?'no':'wa')).join('')+`<p class="mut" style="font-size:12px;margin-bottom:0">Quando arriva il pagamento, scrivi la data in «Pagata il» (scheda Dati → Fatturazione).</p>`,'Nessuna fattura emessa da più di 30 giorni in attesa di pagamento.')}
   ${sez('Accordi quadro da tenere d\'occhio',aq.length,aq.map(x=>`<div class="it"><b>${esc(x.a.nome)}</b><span class="mut">${esc(x.a.committente||'')}</span><span class="${x.gg!==null&&x.gg<0?'no':'wa'}">${x.gg!==null?(x.gg<0?`scaduto il ${fd(x.a.al)}`:`scade il ${fd(x.a.al)} (tra ${x.gg} giorni)`):''}${x.max?` · residuo ${eurF(x.max-x.tot)} su ${eurF(x.max)}`:''}</span></div>`).join(''),'Nessun accordo in scadenza o vicino al tetto di spesa.')}
+  <div class="card" id="tBox"><h3 style="margin-top:0">Taccuini</h3><p class="mut" style="margin:0">Leggo i Taccuini…</p></div>
   <div class="card" id="pBox"><h3 style="margin-top:0">Giornate da fatturare (Presenze)</h3><p class="mut" style="margin:0">Leggo Presenze…</p></div>
   <p class="mut" style="text-align:center">${A.length} cantieri in archivio · ${attivi.length} aperti</p>`;
   M.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{cur=el.dataset.go;tab='dati';renderAll()});
   $('#bIcs').onclick=scaricaIcs;
+  tacBox(attivi);
   const box=$('#pBox');
   if(!pcGet().token){box.innerHTML=`<h3 style="margin-top:0">Giornate da fatturare (Presenze)</h3><p class="mut">Per vedere qui le giornate non ancora fatturate collega Presenze.</p><button id="pCon">Collega Presenze</button>`;$('#pCon').onclick=async()=>{if(await pLogin())daFare()};return}
   try{const docs=await pLoad(),cfg=pCfg(docs),rows=[];
@@ -373,13 +459,13 @@ function renderAll(){connBar();renderList();renderMain()}
 function renderMain(){const c=C();
   if(!root){$('#main').innerHTML=`<div class="empty"><div><h2>Collega la cartella AKANTHOS</h2><p>Scegli una volta la cartella <b>AKANTHOS</b> sul disco esterno (E:). L'elenco dei cantieri viene salvato lì, nel file «${DBFILE}», e va sul NAS con il resto.</p><p class="mut">Se la lettera del disco cambia non importa: l'app ricorda la cartella, ti chiede solo il permesso.</p><button class="pr" id="go1">Collega cartella AKANTHOS</button></div></div>`;$('#go1').onclick=pickRoot;return}
   if(!c){daFare();return}
-  const tabs=c.chi==='FADINI'?[['dati','Dati'],['prev','Preventivo'],['pres','Presenze'],['posta','Posta'],['cart','Cartelle'],['cons','Consegna Soprintendenza'],['nas','Copia su NAS']]:c.chi==='di altri'?[['dati','Dati'],['prev','Preventivo'],['pass','Dati per '+(c.socio||'il socio')]]:[['dati','Dati'],['prev','Preventivo'],['posta','Posta'],['cart','Cartelle']];
+  const tabs=c.chi==='FADINI'?[['dati','Dati'],['prev','Preventivo'],['pres','Presenze'],['tac','Taccuino'],['posta','Posta'],['cart','Cartelle'],['cons','Consegna Soprintendenza'],['nas','Copia su NAS']]:c.chi==='di altri'?[['dati','Dati'],['prev','Preventivo'],['pass','Dati per '+(c.socio||'il socio')]]:[['dati','Dati'],['prev','Preventivo'],['posta','Posta'],['cart','Cartelle']];
   if(!tabs.some(t=>t[0]===tab))tab='dati';
   $('#main').innerHTML=`<div class="row" style="justify-content:space-between"><div><h2>${esc(nomeC(c))}</h2><div class="mut">${[c.committente,c.tipo,c.anno].filter(Boolean).map(esc).join(' · ')}</div></div>
   <div class="row"><span class="tag${c.chi==='FADINI'?' F':''}" style="font-size:13px;padding:3px 12px">${esc(c.chi==='di altri'&&c.socio?'di altri – '+c.socio:etich(c))}</span></div></div>
   <div class="tabs">${tabs.map(([k,t])=>`<button data-t="${k}" class="${tab===k?'on':''}">${esc(t)}</button>`).join('')}</div><div id="tb"></div>`;
   $('#main').querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderMain()});
-  ({dati:tDati,prev:tPrev,pres:tPres,posta:tPosta,cart:tCart,cons:tCons,pass:tPass,nas:tNas})[tab](c)}
+  ({dati:tDati,prev:tPrev,pres:tPres,tac:tTac,posta:tPosta,cart:tCart,cons:tCons,pass:tPass,nas:tNas})[tab](c)}
 
 const F=(k,l,v,ty='text',extra='')=>`<div><label class="f" for="x_${k}">${l}</label><input id="x_${k}" data-k="${k}" type="${ty}" value="${esc(v||'')}" ${extra}></div>`;
 const S=(k,l,v,opts,free)=>free?`<div><label class="f" for="x_${k}">${l}</label><input id="x_${k}" data-k="${k}" list="dl_${k}" value="${esc(v||'')}"><datalist id="dl_${k}">${opts.map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>`
