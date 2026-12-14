@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 12 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 13 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
@@ -287,12 +287,12 @@ async function tPres(c){const tb=$('#tb');tb.innerHTML='<p class="mut">Leggo l\'
    <p class="mut" style="font-size:12px">Usa lo stesso nome anche per lo scavo nei Taccuini («Località – Cantiere»): così i dati si ritrovano.</p></div>
   <div class="card"><h3 style="margin-top:0">Tariffe e relazione</h3><div class="grid">
    <div><label class="f" for="pTar">Si conta a</label><select id="pTar"><option value="ore"${tar==='ore'?' selected':''}>ore</option><option value="giornate"${tar==='giornate'?' selected':''}>giornate</option></select></div>
-   <div><label class="f" for="pI">I livello (€/${tar==='ore'?'ora':'giorno'})</label><input id="pI" inputmode="decimal" value="${esc(val('I',tar==='ore'?(T.I??(ente?73.85:'')):(T.gI??'')))}"></div>
-   <div><label class="f" for="pIII">III livello (€/${tar==='ore'?'ora':'giorno'})</label><input id="pIII" inputmode="decimal" value="${esc(val('III',tar==='ore'?(T.III??(ente?36.40:'')):(T.gIII??'')))}"></div>
+   <div><label class="f" for="pI">I livello (€/${tar==='ore'?'ora':'giorno'})</label><input id="pI" inputmode="decimal" value="${esc(val('I',tar==='ore'?(T.I??(ente?73.5:'')):(T.gI??'')))}"></div>
+   <div><label class="f" for="pIII">III livello (€/${tar==='ore'?'ora':'giorno'})</label><input id="pIII" inputmode="decimal" value="${esc(val('III',tar==='ore'?(T.III??(ente?36:'')):(T.gIII??'')))}"></div>
    ${tar==='giornate'?`<div><label class="f" for="pM">I livello mezza giornata (€)</label><input id="pM" inputmode="decimal" value="${esc(val('mI',T.mI??''))}"></div>`:''}
    <div><label class="f" for="pRel">Relazione</label><select id="pRel"><option value="perc"${(R.modo||val('relModo',ente?'perc':'corpo'))==='perc'?' selected':''}>20% delle ore o giornate × III livello</option><option value="corpo"${(R.modo||val('relModo',ente?'perc':'corpo'))==='corpo'?' selected':''}>a corpo</option></select></div>
    <div><label class="f" for="pRelI">Relazione a corpo (€)</label><input id="pRelI" inputmode="decimal" value="${esc(val('relImporto',R.importo??''))}"></div>
-  </div><p class="mut" style="font-size:12px">Prendi le tariffe dal preventivo accettato. Per gli enti a ore valgono le ANA × 1,30 (73,85 e 36,40 €/ora).</p></div>
+  </div><p class="mut" style="font-size:12px">Prendi le tariffe dal preventivo accettato. Per gli enti a ore valgono le ANA × 1,30 arrotondate al mezzo euro inferiore (73,50 e 36,00 €/ora).</p></div>
   <div class="card"><h3 style="margin-top:0">Dati per la fattura (da questa scheda)</h3>
    <table class="aqt"><tr><td>Committente</td><td>${esc(c.committente||'—')}${c.ufficio?' – '+esc(c.ufficio):''}</td></tr>
    <tr><td>Importo affidato</td><td>${c.importo?esc(c.importo)+' €':'—'}</td></tr><tr><td>Determina / incarico</td><td>${esc(a.determina||'—')}${a.dataDet?' del '+fd(a.dataDet):''}</td></tr>
