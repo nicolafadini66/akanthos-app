@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 10 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 11 · © 2026 Nicola Fadini</span>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
   <button id="bRub">Rubrica</button>
@@ -414,26 +414,29 @@ async function smista(c,src,tg){const parts=tg.split('\\'),name=parts.pop();
 
 /* ---------- preventivo (modello LibreOffice) ---------- */
 const loadZip=async()=>window.JSZip;
-const MODS={giornata:'MODELLO PREVENTIVO AKANTHOS.ods',ana:'MODELLO PREVENTIVO AKANTHOS - ANA.ods'};
-async function modello(k){const fn=MODS[k];try{const d=await dirAt(root,MOD_DIR);return await (await (await d.getFileHandle(fn)).getFile()).arrayBuffer()}catch{throw new Error('manca il modello «'+fn+'» in AKANTHOS\\'+MOD_DIR)}}
+const PREV_DIR='PREVENTIVO_AKANTHOS_CLAUDE',PREV_FILE='Preventivo_Akanthos.ods';
+const ENTE_RX=/comune|regione|provincia|universit|unife|soprintend|sabap|ministero|consorzio|agenzia|azienda usl|ausl|anas|rfi|hera|romagna acque|camera di commercio|prefettura|demanio/i;
+const TIPO_OGG={"controllo in corso d'opera":'Controllo archeologico in corso d’opera','sondaggi preventivi':'Indagine archeologica preventiva – sondaggi','scavo archeologico':'Scavo archeologico','lettura carotaggi':'Lettura archeologica di carotaggi','rilievo':'Rilievo'};
+async function modello(){try{const d=await dirAt(root,PREV_DIR);return await (await (await d.getFileHandle(PREV_FILE)).getFile()).arrayBuffer()}catch{throw new Error('manca il modello «'+PREV_FILE+'» in AKANTHOS\\'+PREV_DIR)}}
 const xq=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 async function tPrev(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p),of=h?await tryDir(h,'OFFERTA E CONTRATTO'):null;
   const files=[];for(const d of [h,of])if(d)for await(const [n,e] of d.entries())if(e.kind==='file'&&/\.(ods|odt|pdf|docx?)$/i.test(n)&&/offert|prevent|prev\b/i.test(n))files.push(n);
-  $('#tb').innerHTML=`<div class="card"><p style="margin-top:0">Il preventivo nasce dal modello LibreOffice Calc, già compilato con i dati del cantiere. Lo completi in Calc e lo esporti in PDF per il cliente.</p><div class="grid">
+  $('#tb').innerHTML=`<div class="card"><p style="margin-top:0">Il preventivo nasce dal foglio <b>Preventivo_Akanthos</b> (cartella AKANTHOS\\${PREV_DIR}): lo creo nella cartella del cantiere con il MODULO già compilato. Lo apri in LibreOffice, completi voci e prezzi e premi <b>ESPORTA PDF</b>: il PDF si salva accanto, nella cartella del cantiere.</p><div class="grid">
    ${F('ufficio','Ufficio / settore del committente',c.ufficio)}${F('referente','Alla c.a.',c.referente)}${F('progetto','Oggetto: progetto o opera',c.progetto)}${S('tipo','Tipologia di intervento',c.tipo,TIPI,true)}
-   ${F('durata','Durata ipotizzata (es. 10 giorni)',c.durata)}${F('dPrev','Data del preventivo',c.dPrev||oggi(),'date')}</div>
+   ${S('tipoComm','Committente',c.tipoComm||(ENTE_RX.test(c.committente||'')?'Ente pubblico':'Privato'),['Ente pubblico','Privato'])}${F('dPrev','Data del preventivo',c.dPrev||oggi(),'date')}</div>
    <div style="margin-top:10px">${S('sopr','Soprintendenza (art. 3)',c.sopr||SOPR[0],SOPR,true)}</div>
-   <div style="margin-top:10px"><label class="f" for="x_modP">Modello</label><select id="x_modP" data-k="modP"><option value="giornata"${c.modP!=='ana'?' selected':''}>A giornata (come Rimini, Fusignano)</option><option value="ana"${c.modP==='ana'?' selected':''}>A ore, tariffario ANA × ISTAT (come Ex IPSIA)</option></select></div>
+
    <div class="row" style="margin-top:12px"><button class="pr" id="pgo">Crea il preventivo in LibreOffice</button></div>
-   <p class="mut">Lo salvo in <span class="path">AKANTHOS\\${esc(p)}\\OFFERTA E CONTRATTO</span>. Aprilo da lì con doppio clic. Per il PDF: in Calc, File → Esporta come PDF (stampa solo le pagine del preventivo).</p></div>
+   <p class="mut">Lo salvo in <span class="path">AKANTHOS\\${esc(p)}\\OFFERTA E CONTRATTO</span>: aprilo da lì con doppio clic e abilita le macro. Ente pubblico: tabella ANA ed elenco prezzi unitari; privato: giornata, relazione a corpo, Art. 3-5 e firme. Il nome della cartella è provvisorio: all'affidamento lo cambi qui in Cantieri.</p></div>
    <div class="card"><h3 style="margin-top:0">Preventivi in cartella</h3>${files.length?files.sort(cmp).map(n=>`<div>${esc(n)}</div>`).join(''):'<span class="mut">Nessuno.</span>'}</div>`;
   $('#tb').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{c[el.dataset.k]=el.value.trim();c.upd=Date.now();save()});
   $('#pgo').onclick=async()=>{try{const JSZip=await loadZip();if(!c.dPrev)c.dPrev=oggi();
     const d=await dirAt(root,p,true);const sub=c.chi==='FADINI'?SUB_F:c.chi==='di altri'?SUB_A:SUB_P;for(const x of sub)await d.getDirectoryHandle(x,{create:true});if(!c.cartella){c.cartella=p}
-    const z=await JSZip.loadAsync(await modello(c.modP==='ana'?'ana':'giornata'));let x=await z.file('content.xml').async('string');
+    const z=await JSZip.loadAsync(await modello());let x=await z.file('content.xml').async('string');
     const loc=[(c.localita||'').toUpperCase(),c.indirizzo].filter(Boolean).join(', ');
-    const map={'«COMMITTENTE»':c.committente,'«UFFICIO»':c.ufficio,'«REFERENTE»':c.referente,'«DATA»':dLunga(c.dPrev),'«LOCALITA»':loc||nomeC(c),'«PROGETTO»':c.progetto||c.nome,
-      '«TIPOLOGIA»':c.tipo||'Controllo archeologico in corso d’opera','«DURATA»':c.durata||'','«SOPRINTENDENZA»':c.sopr||SOPR[0]};
+    const tc=c.tipoComm||(ENTE_RX.test(c.committente||'')?'Ente pubblico':'Privato');
+    const map={'«COMMITTENTE»':c.committente,'«RIGA2»':c.ufficio,'«RIGA3»':'','«RIGA4»':'','«REFERENTE»':c.referente,'«OGGETTO1»':loc||nomeC(c),'«OGGETTO2»':c.progetto||c.nome,
+      '«OGGETTO3»':TIPO_OGG[c.tipo]||c.tipo||'Controllo archeologico in corso d’opera','«TIPOCOMM»':tc};
     for(const [k,v] of Object.entries(map))x=x.split(k).join(xq(v||''));
     z.file('content.xml',x);const out=await z.generateAsync({type:'uint8array',mimeType:'application/vnd.oasis.opendocument.spreadsheet',compression:'DEFLATE'});
     const od=await d.getDirectoryHandle('OFFERTA E CONTRATTO',{create:true});
