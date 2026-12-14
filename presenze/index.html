@@ -190,7 +190,7 @@ th.cat,td.cat{background:var(--cb)} th.cat{color:var(--cc);border-bottom:3px sol
 
 <div class="wrap">
   <header class="top">
-    <div class="brand">Presenze cantiere<small>Akanthos · versione 4 · <button type="button" class="linkbtn" id="vers" data-act="versione">Versione completa</button></small></div>
+    <div class="brand">Presenze cantiere<small>Akanthos · versione 5 · <button type="button" class="linkbtn" id="vers" data-act="versione">Versione completa</button></small></div>
     <div class="sync" id="sync"><span class="dot"></span><span>Collegamento…</span></div>
   </header>
   <nav class="tabs" id="tabs"></nav>
@@ -816,11 +816,43 @@ function contoCategorie(s, rel, voceNames, aff, list) {
     <div class="kpi big"><div class="l">Totale</div><div class="v">${money(s.tot + rel.reduce((a, r) => a + r.eur, 0))}</div><div class="s">${list.length} giornat${list.length === 1 ? "a" : "e"}</div></div></div>`;
 }
 /* Situazione economica del cantiere, su tutte le giornate: fatturato, da fatturare, relazione prevista, residuo o integrazione da far affidare */
+/* Fatture: le giornate contabilizzate portano il numero di fattura; da qui statini e periodo coperti */
+function periodoTxt(da, a) { const A = parse(da), B = parse(a);
+  if (A.getFullYear() === B.getFullYear() && A.getMonth() === B.getMonth()) return `${MESI[A.getMonth()]} ${A.getFullYear()}`;
+  if (A.getFullYear() === B.getFullYear()) return `${MESI[A.getMonth()]}–${MESI[B.getMonth()]} ${A.getFullYear()}`;
+  return `${MESI[A.getMonth()]} ${A.getFullYear()} – ${MESI[B.getMonth()]} ${B.getFullYear()}`; }
+function statiniTxt(cid, es) {
+  const byY = {}; for (const m of new Set(es.map(e => monday(e.data)))) { const [n, y] = statinoNum(cid, m).split("_"); (byY[y] = byY[y] || []).push(+n); }
+  const parts = Object.keys(byY).sort().map(y => { const ns = [...new Set(byY[y])].sort((a, b) => a - b), out = [];
+    for (let i = 0; i < ns.length; i++) { let j = i; while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; out.push(i === j ? `${ns[i]}` : `${ns[i]}–${ns[j]}`); i = j; }
+    return `${out.join(", ")}_${y}`; });
+  const n = Object.values(byY).reduce((a, v) => a + new Set(v).size, 0);
+  return (n === 1 ? "statino " : "statini ") + parts.join(" · ");
+}
+function fattureOf(c) {
+  const g = new Map();
+  for (const e of S.entries.filter(e => e.cantiereId === c.id && e.contabilizzato)) { const k = e.fattura || "§" + e.contabilizzato; if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
+  return [...g.entries()].map(([k, es]) => { es.sort((a, b) => a.data.localeCompare(b.data));
+    return {k, numero: k.startsWith("§") ? "" : k, contab: es[0].contabilizzato, es, da: es[0].data, a: es[es.length - 1].data, statini: statiniTxt(c.id, es), periodo: periodoTxt(es[0].data, es[es.length - 1].data), tot: sumEntries(es).tot}; })
+    .sort((a, b) => a.da.localeCompare(b.da));
+}
 function situazione(c) {
   const all = S.entries.filter(e => e.cantiereId === c.id), fatt = all.filter(e => e.contabilizzato), aperte = all.filter(e => !e.contabilizzato);
   const vF = sumEntries(fatt).tot, vA = sumEntries(aperte).tot, corpo = corpoOf(all).reduce((a, r) => a + r.eur, 0), rel = relazioniOf(all).reduce((a, r) => a + r.eur, 0);
   const aff = num(c.fattura?.importo), fine = vF + vA + corpo + rel;
   return {n: all.length, nF: fatt.length, nA: aperte.length, vF, vA, corpo, rel, aff, fine, res: aff - fine, entroAff: aff ? Math.max(0, Math.min(vA + corpo, aff - vF)) : vA + corpo};
+}
+function fattTab(c) {
+  const F = fattureOf(c), ap = S.entries.filter(e => e.cantiereId === c.id && !e.contabilizzato).sort((a, b) => a.data.localeCompare(b.data));
+  if (!F.length && !ap.length) return "";
+  return `<h3 style="margin-top:14px">Fatture e statini</h3>
+  <div class="tablewrap"><table class="sum"><thead><tr><th>Fattura n.</th><th>Statini</th><th>Periodo</th><th class="n">Importo giornate</th><th></th></tr></thead><tbody>
+  ${F.map(f => `<tr><td><input class="fnum" data-fnum="${esc(f.k)}" value="${esc(f.numero)}" placeholder="es. 1_2027" style="width:9em"></td>
+    <td>${esc(f.statini)}</td><td>${esc(f.periodo)}<div class="muted" style="font-size:12px">${dmy(f.da)} – ${dmy(f.a)} · ${f.es.length} gg</div></td><td class="n">${money(f.tot)}</td>
+    <td><button class="btn" data-act="f-annulla" data-fk="${esc(f.k)}" title="Torna da fatturare">↺</button></td></tr>`).join("")}
+  ${ap.length ? `<tr style="background:var(--c-sicur-bg)"><td><b>da fatturare</b></td><td>${esc(statiniTxt(c.id, ap))}</td><td>${esc(periodoTxt(ap[0].data, ap[ap.length - 1].data))}<div class="muted" style="font-size:12px">${dmy(ap[0].data)} – ${dmy(ap[ap.length - 1].data)} · ${ap.length} gg</div></td><td class="n">${money(sumEntries(ap).tot)}</td><td></td></tr>` : ""}
+  </tbody></table></div>
+  <div class="muted" style="font-size:12px">Per fatturare: in alto scegli il periodo e «Solo giornate non ancora contabilizzate», poi in fondo scrivi il numero della fattura e segna le giornate. Il numero si può correggere qui; ↺ riporta le giornate tra quelle da fatturare.</div>`;
 }
 function situazioneBox(c) {
   const x = situazione(c); if (!x.n) return "";
@@ -841,6 +873,7 @@ function situazioneBox(c) {
     ${x.aff ? (x.res >= 0 ? `<div class="banner" style="background:var(--c-arch-bg)">Restano <b>${money(x.res)}</b> dell'affidamento dopo la relazione finale. Fatturabile adesso entro l'affidamento: <b>${money(x.entroAff)}</b>.</div>`
       : `<div class="banner" style="background:var(--c-sicur-bg)"><b>L'affidamento non basta:</b> a fine lavori mancano <b>${money(-x.res)}</b> da far affidare con l'integrazione finale${x.rel ? " (relazione compresa)" : ""}.
         Fatturabile adesso entro l'affidamento attuale: <b>${money(x.entroAff)}</b>${x.vA + x.corpo > x.entroAff ? `; il resto (<b>${money(x.vA + x.corpo - x.entroAff)}</b>) va nei conteggi finali da presentare al committente` : ""}.</div>`) : ""}
+    ${fattTab(c)}
   </section>`;
 }
 function viewConto() {
@@ -877,7 +910,7 @@ function viewConto() {
       <button class="btn primary" data-act="pdf-conto" ${contoOk(list) ? "" : "disabled"}>Anteprima PDF conteggio</button>
       <label class="toggle"><input type="checkbox" id="ct-importi" ${o.importi ? "checked" : ""}> Includi la parte economica nel PDF</label>
       <label class="toggle"><input type="checkbox" id="ct-relaz" ${o.relazione ? "checked" : ""}> Aggiungi la relazione archeologica</label>
-      ${o.soloAperte ? `<button class="btn" data-act="contabilizza" id="cb-btn">Segna ${list.length} giornate come contabilizzate</button>` : ""}
+      ${o.soloAperte ? `<input id="cb-fatt" placeholder="n. fattura (es. 1_2027)" style="width:12em" value="${esc(o.fattNum || "")}"><button class="btn" data-act="contabilizza" id="cb-btn">Segna ${list.length} giornate come fatturate</button>` : ""}
     </div>` : `<div class="empty">Nessuna giornata da conteggiare con questi filtri.</div>`}`;
 }
 
@@ -1115,7 +1148,8 @@ async function makeStatiniPdf(PDFLib, data) {
       y -= 16; rect(x0, y, w - cV, 16, FILL); text("TOTALE (i.v.a. esclusa)", x0, y, w - cV, 16, {bold: true, size: 8, align: "center"});
       rect(x0 + w - cV, y, cV, 16, FILL); text(eur(r.tot), x0 + w - cV, y, cV, 16, {bold: true, size: 9, align: "center", color: RED});
       if (r.affidato) {
-        const rows = [["Importo affidato (IVA esclusa)", r.affidato], ["Già contabilizzato in precedenza", r.precedente || 0], ["Questo conteggio", r.tot], ["Residuo dell'affidamento", r.affidato - (r.precedente || 0) - r.tot]];
+        const rows = [["Importo affidato (IVA esclusa)", r.affidato], ["Già contabilizzato in precedenza", r.precedente || 0],
+          ...(r.fattPrec || []).map(f => [`di cui ${f.numero ? "fattura n. " + f.numero : "senza numero"} – ${f.statini}, ${f.periodo}`, f.tot]), ["Questo conteggio", r.tot], ["Residuo dell'affidamento", r.affidato - (r.precedente || 0) - r.tot]];
         for (const [k, v] of rows) { y -= 11; rect(x0, y, w - cV, 11); text(k, x0, y, w - cV, 11, {size: 7, align: "right", color: GRAY}); rect(x0 + w - cV, y, cV, 11); text(eur(v), x0 + w - cV, y, cV, 11, {size: 7.5, align: "center", color: v < 0 ? RED : INK}); }
       }
     }
@@ -1223,7 +1257,8 @@ function riepilogoData(list, cantiereLbl, committente, periodo, importi, relaz, 
     ["Codice univoco ufficio", fd.sdi], ["PEC / email", fd.email], ["Determina", fd.determina ? `n. ${fd.determina}${fd.dataDet ? " del " + dmy(fd.dataDet) : ""}` : ""],
     ["Oggetto", fd.oggetto], ["CIG", fd.cig], ["CUP", fd.cup], ["Impegno", fd.impegno], ["RUP", fd.rup], ["Note", fd.split ? "Scissione dei pagamenti (split payment, art. 17-ter DPR 633/72)" : ""]] : null;
   const precedente = fc && num(fd.importo) ? sumEntries(S.entries.filter(e => e.cantiereId === fc.id && e.contabilizzato && !list.includes(e))).tot : 0;
-  return { generale: !!generale, cantiere: cantiereLbl, committente, periodo, importi, fattura: generale ? null : fattura, affidato: generale || !fc ? 0 : num(fd.importo), precedente, tot: s.tot + rel.reduce((a, r) => a + r.eur, 0), lines: pdfLines(s), voci: vociArr(s),
+  const fattPrec = fc && num(fd.importo) && !generale ? fattureOf(fc).map(f => ({numero: f.numero, statini: f.statini, periodo: f.periodo, tot: f.tot, es: f.es.filter(e => !list.includes(e))})).filter(f => f.es.length).map(f => ({...f, tot: sumEntries(f.es).tot})) : [];
+  return { fattPrec, generale: !!generale, cantiere: cantiereLbl, committente, periodo, importi, fattura: generale ? null : fattura, affidato: generale || !fc ? 0 : num(fd.importo), precedente, tot: s.tot + rel.reduce((a, r) => a + r.eur, 0), lines: pdfLines(s), voci: vociArr(s),
     relazioni: rel.map(r => ({...r, lab: list.some(e => e.cantiereId !== r.cid) ? `${r.lab} (${r.cant})` : r.lab})) };
 }
 function totaliMesi(list) {
@@ -1319,7 +1354,7 @@ async function saveEntry() {
   if (!S.cfg.cantieri.some(c => c.id === f.cantiereId)) cfgChanged = true;
   const cant = cantiereById(f.cantiereId);
   const entry = {id: f.id, data: f.data, cantiereId: f.cantiereId, cantiere: cant?.nome || "", attivita: (f.attivita || "").trim(), note: (f.note || "").trim(), righe, voci, unita: modoCant(f.cantiereId), orario: f.orario?.inizio && f.orario?.fine ? f.orario : null,
-    contabilizzato: f.contabilizzato || null};
+    contabilizzato: f.contabilizzato || null, fattura: f.fattura || null};
   try {
     if (cfgChanged || f._ncant !== undefined) await store.saveCfg();
     await store.saveEntry(entry);
@@ -1389,10 +1424,13 @@ document.addEventListener("click", async ev => {
     case "period": { const o = t.dataset.p === "st" ? S.stat : S.conto; o.da = t.dataset.da; o.a = t.dataset.a; render(); break; }
     case "pdf-statini": exportStatini(); break;
     case "pdf-conto": exportConto(); break;
+    case "f-annulla": { const c = cantiereById(S.conto.cantiere), f = c && fattureOf(c).find(x => x.k === t.dataset.fk); if (!f) break;
+      if (!arm(t, "fa-" + f.k, "Confermi?")) break;
+      try { for (const e of f.es) await store.patchEntry(e.id, {contabilizzato: null, fattura: null}); toast("Giornate riportate da fatturare"); } catch (e) { toast(errMsg(e)); } render(); break; }
     case "contabilizza": { const list = contoList(); if (!list.length) break;
-      if (!arm(t, "cb", `Confermi? ${list.length} giornate`)) break;
-      t.disabled = true; const d = today();
-      try { for (const e of list) await store.patchEntry(e.id, {contabilizzato: d}); toast(`${list.length} giornate contabilizzate`); }
+      S.conto.fattNum = $("#cb-fatt")?.value || ""; if (!arm(t, "cb", `Confermi? ${list.length} giornate`)) break;
+      t.disabled = true; const d = today(), nf = ($("#cb-fatt")?.value || "").trim(); S.conto.fattNum = "";
+      try { for (const e of list) await store.patchEntry(e.id, {contabilizzato: d, fattura: nf || null}); toast(`${list.length} giornate fatturate${nf ? " · fattura " + nf : ""}`); }
       catch (e) { toast(errMsg(e)); } render(); break; }
     /* impostazioni */
     case "save-me": { const c = S.cfg;
@@ -1619,6 +1657,8 @@ document.addEventListener("change", ev => {
   else if (t.id === "ct-importi") { S.conto.importi = t.checked; }
   else if (t.id === "ct-relaz") { S.conto.relazione = t.checked; render(); }
   else if (t.id === "st-relaz") { S.stat.relazione = t.checked; render(); }
+  else if (t.dataset.fnum !== undefined) { const c = cantiereById(S.conto.cantiere), f = c && fattureOf(c).find(x => x.k === t.dataset.fnum); const v = t.value.trim();
+    if (f) (async () => { try { for (const e of f.es) await store.patchEntry(e.id, {fattura: v || null}); toast(v ? `Fattura ${v}` : "Numero tolto"); } catch (e) { toast(errMsg(e)); } render(); })(); }
   else if (t.id === "ct-aperte") { S.conto.soloAperte = t.checked; render(); }
 });
 
