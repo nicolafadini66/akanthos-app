@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 15 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 16 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
@@ -329,20 +329,21 @@ async function tPres(c){const tb=$('#tb');tb.innerHTML='<p class="mut">Leggo l\'
 const TAC={
   scavo:{nome:'Taccuino di scavo',key:'taccuino-api',url:'https://script.google.com/macros/s/AKfycbzkUhOcQu30D9b6zGMEXKELU37J30rlg7SYTvGE673U4pbE42D3472zPMwLR7anJYTWCg/exec',app:'https://nicolafadini66.github.io/taccuino/',docs:null,at:0},
   sondaggi:{nome:'Taccuino sondaggi',key:'ts-api',url:'https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec',app:'https://nicolafadini66.github.io/taccuino-sondaggi/',docs:null,at:0}};
-const tGet=k=>{try{const o=JSON.parse(localStorage.getItem(TAC[k].key))||{};return o.url&&o.url!==TAC[k].url?{}:o}catch{return {}}};
-const tSet=(k,o)=>{try{let cur={};try{cur=JSON.parse(localStorage.getItem(TAC[k].key))||{}}catch{}
-  if(cur.url&&cur.url!==TAC[k].url)return;localStorage.setItem(TAC[k].key,JSON.stringify({...cur,url:TAC[k].url,...o}))}catch{}};
-async function tLogin(k){let u=tGet(k).user?.username||pcGet().lastUser||'fadini',p='';
-  const ok=await ask2('Accesso al '+TAC[k].nome,`<p>Serve il tuo accesso al ${TAC[k].nome} (nome utente e PIN che usi nell'app). Lo chiedo una volta: poi Cantieri e il Taccuino sul PC lo condividono.</p>
+/* usa l'archivio che il Taccuino usa davvero su questo PC (se c'è), altrimenti quello predefinito */
+const tGet=k=>{try{return JSON.parse(localStorage.getItem(TAC[k].key))||{}}catch{return {}}};
+const tUrl=k=>tGet(k).url||TAC[k].url;
+const tSet=(k,o)=>{try{const cur=tGet(k);localStorage.setItem(TAC[k].key,JSON.stringify({...cur,url:cur.url||TAC[k].url,...o}))}catch{}};
+async function tLogin(k,msg){let u=tGet(k).user?.username||tGet(k).lastUser||pcGet().lastUser||'fadini',p='';
+  const ok=await ask2('Accesso al '+TAC[k].nome,`${msg?`<p class="no">${esc(msg)}</p>`:''}<p>Serve il tuo accesso al ${TAC[k].nome}: nome utente e PIN che usi nell'app (possono essere diversi da quelli di Presenze). Lo chiedo una volta: poi Cantieri e il Taccuino sul PC lo condividono.</p>
    <div class="grid"><div><label class="f" for="tU">Nome utente</label><input id="tU" value="${esc(u)}"></div><div><label class="f" for="tP">PIN</label><input id="tP" type="password" inputmode="numeric"></div></div>`,
    ()=>{$('#tU').oninput=e=>u=e.target.value.trim();$('#tP').oninput=e=>p=e.target.value.trim();setTimeout(()=>$('#tP').focus(),50)});
   if(!ok||!p)return false;
-  let j;try{j=await (await fetch(TAC[k].url,{method:'POST',body:JSON.stringify({action:'login',username:u,pin:p})})).json()}catch{toast('Nessuna connessione con il Taccuino');return false}
-  if(j.error){toast(TAC[k].nome+': '+j.error);return false}
-  tSet(k,{token:j.token,user:j.user,archivio:j.archivio});return true}
+  let j;try{j=await (await fetch(tUrl(k),{method:'POST',body:JSON.stringify({action:'login',username:u,pin:p})})).json()}catch{return tLogin(k,'Nessuna connessione con l\'archivio del Taccuino: controlla internet e riprova.')}
+  if(j.error)return tLogin(k,'Il Taccuino risponde: «'+j.error+'». Controlla nome utente e PIN.');
+  tSet(k,{token:j.token,user:j.user,archivio:j.archivio,lastUser:u});return true}
 async function tCall(k,action,payload={},retry=true){let A=tGet(k);
   if(!A.token){if(!await tLogin(k))throw new Error('accesso al Taccuino non fatto');A=tGet(k)}
-  let r;try{r=await fetch(TAC[k].url,{method:'POST',body:JSON.stringify({action,token:A.token,...payload})})}catch{throw new Error('nessuna connessione con il Taccuino')}
+  let r;try{r=await fetch(tUrl(k),{method:'POST',body:JSON.stringify({action,token:A.token,...payload})})}catch{throw new Error('nessuna connessione con il Taccuino')}
   const j=await r.json();
   if(j.error){if(j.code==='unauthenticated'&&retry){tSet(k,{token:null});return tCall(k,action,payload,false)}throw new Error(j.error)}
   return j}
@@ -422,7 +423,7 @@ async function salvaArchivi(){if(!root)return toast('Collega prima la cartella A
       const j=k==='presenze'?await pCall('pull',{since:0}):await tCall(k,'pull',{since:0});
       const docs=(j.docs||[]).filter(d=>!d.deleted&&d.data);
       if(!docs.length)throw new Error('archivio vuoto: non sovrascrivo niente');
-      const out={app:nome,archivio:k==='presenze'?(pcGet().url||PRES_URL):TAC[k].url,salvato:new Date().toISOString(),documenti:docs.length,docs:docs.map(d=>({path:d.path,data:d.data}))};
+      const out={app:nome,archivio:k==='presenze'?(pcGet().url||PRES_URL):tUrl(k),salvato:new Date().toISOString(),documenti:docs.length,docs:docs.map(d=>({path:d.path,data:d.data}))};
       const txt=JSON.stringify(out,null,1);await writeFile(dir,`${oggiS} ${nome}.json`,txt);let sulNas='';
       if(nas){try{const nd=await dirAt(nas,BK_DIR,true);let fn=`${oggiS} ${nome}.json`;try{await nd.getFileHandle(fn);const t=new Date();fn=`${oggiS} ${String(t.getHours()).padStart(2,'0')}${String(t.getMinutes()).padStart(2,'0')} ${nome}.json`}catch{}
         await writeFile(nd,fn,txt);sulNas=' · anche sul NAS'}catch(e){sulNas=' · sul NAS non riuscito'}}
