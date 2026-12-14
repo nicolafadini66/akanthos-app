@@ -77,7 +77,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 5 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 6 · © 2026 Nicola Fadini</span>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
   <button id="bRub">Rubrica</button>
@@ -225,8 +225,22 @@ function renderMain(){const c=C();
 const F=(k,l,v,ty='text',extra='')=>`<div><label class="f" for="x_${k}">${l}</label><input id="x_${k}" data-k="${k}" type="${ty}" value="${esc(v||'')}" ${extra}></div>`;
 const S=(k,l,v,opts,free)=>free?`<div><label class="f" for="x_${k}">${l}</label><input id="x_${k}" data-k="${k}" list="dl_${k}" value="${esc(v||'')}"><datalist id="dl_${k}">${opts.map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>`
   :`<div><label class="f" for="x_${k}">${l}</label><select id="x_${k}" data-k="${k}">${opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
+/* ---------- fasi: prosecuzioni dello stesso intervento ---------- */
+const FASE_RE=/\s*[–-]\s*\d+\s*[ªa°]?\s*fase\s*$/i;
+const faseRoot=c=>c.faseDi||c.id;
+const fasiOf=c=>{const r=faseRoot(c);return D.cantieri.filter(x=>x.id===r||x.faseDi===r).sort((a,b)=>(a.fase||1)-(b.fase||1))};
+async function nuovaFase(c){const fs=fasiOf(c),n=Math.max(...fs.map(x=>x.fase||1))+1,base=(c.nome||'').replace(FASE_RE,'');
+  if(!await ask2(`Creare la ${n}ª fase?`,`<p>Nuovo cantiere «${esc([c.localita,base+' – '+n+'ª fase'].filter(Boolean).join(' – '))}», con committente, referenti, Soprintendenza e tipo di intervento copiati da questa scheda. Date, importi, CIG e cartella partono vuoti.</p><p class="mut">Questa scheda e le sue cartelle restano come sono.</p>`))return;
+  const r=D.cantieri.find(x=>x.id===faseRoot(c));if(r&&!r.fase)r.fase=1;
+  const nc={id:uid(),fase:n,faseDi:faseRoot(c),anno:new Date().getFullYear(),nome:base+' – '+n+'ª fase',dPrev:oggi(),upd:Date.now()};
+  for(const k of ['localita','committente','chi','socio','tipo','referente','email','tel','indirizzo','sopr','ufficio','progetto'])if(c[k])nc[k]=c[k];
+  nc.stato=nc.chi==='PREVENTIVO'?'preventivo':'affidato';
+  D.cantieri.push(nc);cur=nc.id;tab='dati';save();renderAll();toast(`Creata la ${n}ª fase: ricordati di creare la sua cartella dalla scheda «Cartelle»`)}
+function fasiBox(c){const fs=fasiOf(c);if(fs.length<2)return '';
+  return `<div class="card fasi"><h3 style="margin-top:0">Fasi dell'intervento</h3><div class="row">${fs.map(x=>`<button data-fase="${x.id}" class="${x.id===c.id?'pr':''}" style="border-left:5px solid ${STCOL[stOf(x)]}">${x.fase||1}ª fase · ${esc(x.anno||'')} · ${esc(stOf(x))}</button>`).join('')}</div></div>`}
+
 function tDati(c){
-  $('#tb').innerHTML=`<div class="card"><div class="grid">
+  $('#tb').innerHTML=`${fasiBox(c)}<div class="card"><div class="grid">
    ${F('localita','Località',c.localita)}${F('nome','Cantiere',c.nome)}${F('anno','Anno',c.anno,'number','min="2000" max="2100"')}
    ${S('chi','Chi lo segue',c.chi,['PREVENTIVO','FADINI','di altri'])}${c.chi==='di altri'?S('socio','Socio che lo segue',c.socio,D.liste.soci,true):''}
    ${S('stato','Stato',stOf(c),STATI)}${S('tipo','Tipo di intervento',c.tipo,TIPI,true)}
@@ -240,13 +254,15 @@ function tDati(c){
    ${c.chi==='FADINI'?F('dScad','Scadenza relazione',c.dScad,'date')+F('dCons','Relazione consegnata',c.dCons,'date'):''}
   </div></div>
   <div class="card"><label class="f" for="x_note">Note</label><textarea id="x_note" data-k="note" rows="4">${esc(c.note||'')}</textarea></div>
-  <div class="row" style="margin-top:14px;justify-content:space-between"><div class="row">${LINKS.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener"><button>${t}</button></a>`).join('')}</div><button id="xDel">Elimina dall'elenco</button></div>`;
+  <div class="row" style="margin-top:14px;justify-content:space-between"><div class="row">${LINKS.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener"><button>${t}</button></a>`).join('')}</div><div class="row"><button id="xFase" class="pr">+ Nuova fase</button><button id="xDel">Elimina dall'elenco</button></div></div>`;
+  $('#xFase').onclick=()=>nuovaFase(c);
+  $('#tb').querySelectorAll('[data-fase]').forEach(b=>b.onclick=()=>{cur=b.dataset.fase;tab='dati';renderAll()});
   $('#tb').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{const k=el.dataset.k,v=el.value.trim(),old=c[k];c[k]=v;c.upd=Date.now();
     if(k==='committente'&&v&&!D.liste.committenti.includes(v))D.liste.committenti.push(v);
     if(k==='socio'&&v&&!D.liste.soci.includes(v))D.liste.soci.push(v);
     if(k==='chi'&&c.cartella&&old!==v){toast('Ora sposta la cartella dalla scheda «Cartelle»');if(v!=='PREVENTIVO'&&c.stato==='preventivo')c.stato='affidato'}
     save();if(['chi','localita','nome','anno','stato','committente','socio'].includes(k))renderAll()});
-  $('#xDel').onclick=async()=>{if(await ask2('Togliere «'+esc(nomeC(c))+'» dall\'elenco?','<p>Le cartelle e i file sul disco non vengono toccati.</p>')){D.cantieri=D.cantieri.filter(x=>x!==c);cur=null;save();renderAll()}}}
+  $('#xDel').onclick=async()=>{if(await ask2('Togliere «'+esc(nomeC(c))+'» dall\'elenco?','<p>Le cartelle e i file sul disco non vengono toccati.</p>')){D.cantieri=D.cantieri.filter(x=>x!==c);{const ch=D.cantieri.filter(x=>x.faseDi===c.id);if(ch.length){const nr=ch.sort((p,q)=>(p.fase||1)-(q.fase||1))[0];delete nr.faseDi;for(const x of ch)if(x!==nr)x.faseDi=nr.id}}cur=null;save();renderAll()}}}
 
 /* ---------- cartelle ---------- */
 async function tCart(c){await fixBase(c);const sub=c.chi==='FADINI'?SUB_F:c.chi==='di altri'?SUB_A:SUB_P,p=pathOf(c),h=await tryDir(root,p);
