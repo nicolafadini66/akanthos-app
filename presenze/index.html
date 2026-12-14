@@ -184,12 +184,13 @@ details.cfg>div{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px}
 th.cat,td.cat{background:var(--cb)} th.cat{color:var(--cc);border-bottom:3px solid var(--cc)}
 .chip.cat{border-color:var(--cc);color:var(--cc)}
 .prow.cat{border-left:4px solid var(--cc);padding-left:8px}
+.sitbar{position:relative;display:flex;height:14px;border-radius:7px;background:var(--sunk);overflow:visible;margin:10px 0 4px}.sitbar span{display:block;height:100%}.sitbar span:first-child{border-radius:7px 0 0 7px}.sitbar i{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink);border-radius:2px}
 .catlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin:4px 0}
 </style>
 
 <div class="wrap">
   <header class="top">
-    <div class="brand">Presenze cantiere<small>Akanthos · versione 3 · <button type="button" class="linkbtn" id="vers" data-act="versione">Versione completa</button></small></div>
+    <div class="brand">Presenze cantiere<small>Akanthos · versione 4 · <button type="button" class="linkbtn" id="vers" data-act="versione">Versione completa</button></small></div>
     <div class="sync" id="sync"><span class="dot"></span><span>Collegamento…</span></div>
   </header>
   <nav class="tabs" id="tabs"></nav>
@@ -814,6 +815,34 @@ function contoCategorie(s, rel, voceNames, aff, list) {
     ${aff ? kpi("Residuo affidamento", money(aff.res), "su " + money(aff.imp) + " affidati") : ""}
     <div class="kpi big"><div class="l">Totale</div><div class="v">${money(s.tot + rel.reduce((a, r) => a + r.eur, 0))}</div><div class="s">${list.length} giornat${list.length === 1 ? "a" : "e"}</div></div></div>`;
 }
+/* Situazione economica del cantiere, su tutte le giornate: fatturato, da fatturare, relazione prevista, residuo o integrazione da far affidare */
+function situazione(c) {
+  const all = S.entries.filter(e => e.cantiereId === c.id), fatt = all.filter(e => e.contabilizzato), aperte = all.filter(e => !e.contabilizzato);
+  const vF = sumEntries(fatt).tot, vA = sumEntries(aperte).tot, corpo = corpoOf(all).reduce((a, r) => a + r.eur, 0), rel = relazioniOf(all).reduce((a, r) => a + r.eur, 0);
+  const aff = num(c.fattura?.importo), fine = vF + vA + corpo + rel;
+  return {n: all.length, nF: fatt.length, nA: aperte.length, vF, vA, corpo, rel, aff, fine, res: aff - fine, entroAff: aff ? Math.max(0, Math.min(vA + corpo, aff - vF)) : vA + corpo};
+}
+function situazioneBox(c) {
+  const x = situazione(c); if (!x.n) return "";
+  const kpi = (l, v, sub, cls = "") => `<div class="kpi ${cls}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+  const pct = v => x.fine ? Math.max(0, v / Math.max(x.fine, x.aff) * 100) : 0;
+  const bar = `<div class="sitbar">${[[x.vF, "var(--ok)", "fatturato"], [x.vA + x.corpo, "var(--accent)", "da fatturare"], [x.rel, "var(--lv3)", "relazione prevista"]].map(([v, col, t]) => v ? `<span style="width:${pct(v)}%;background:${col}" title="${t}: ${money(v)}"></span>` : "").join("")}
+    ${x.aff ? `<i style="left:${Math.min(100, pct(x.aff))}%" title="affidato ${money(x.aff)}"></i>` : ""}</div>`;
+  return `<section class="card"><h3>Situazione del cantiere · ${esc(c.nome)}</h3>
+    <div class="muted" style="font-size:13px">Su tutte le ${x.n} giornate registrate, indipendentemente dal periodo scelto qui sopra.</div>
+    <div class="kpis">
+      ${x.aff ? kpi("Affidato", money(x.aff), esc(c.fattura?.determina ? "det. " + c.fattura.determina : "importo IVA esclusa")) : kpi("Affidato", "—", "manca l'importo in Impostazioni → cantiere")}
+      ${kpi("Già fatturato", money(x.vF), `${x.nF} giornat${x.nF === 1 ? "a" : "e"} contabilizzat${x.nF === 1 ? "a" : "e"}`)}
+      ${kpi("Da fatturare", money(x.vA + x.corpo), `${x.nA} giornat${x.nA === 1 ? "a" : "e"}${x.corpo ? " + voci a corpo " + money(x.corpo) : ""}`)}
+      ${x.rel ? kpi("Relazione finale (prevista)", money(x.rel), "si fattura a fine lavori") : ""}
+      ${kpi("Totale a fine lavori", money(x.fine), "con la relazione", "big")}
+    </div>
+    ${bar}
+    ${x.aff ? (x.res >= 0 ? `<div class="banner" style="background:var(--c-arch-bg)">Restano <b>${money(x.res)}</b> dell'affidamento dopo la relazione finale. Fatturabile adesso entro l'affidamento: <b>${money(x.entroAff)}</b>.</div>`
+      : `<div class="banner" style="background:var(--c-sicur-bg)"><b>L'affidamento non basta:</b> a fine lavori mancano <b>${money(-x.res)}</b> da far affidare con l'integrazione finale${x.rel ? " (relazione compresa)" : ""}.
+        Fatturabile adesso entro l'affidamento attuale: <b>${money(x.entroAff)}</b>${x.vA + x.corpo > x.entroAff ? `; il resto (<b>${money(x.vA + x.corpo - x.entroAff)}</b>) va nei conteggi finali da presentare al committente` : ""}.</div>`) : ""}
+  </section>`;
+}
 function viewConto() {
   const o = S.conto; if (!o.da) { const d = new Date(); o.da = iso(new Date(d.getFullYear(), d.getMonth(), 1)); o.a = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0)); }
   const list = contoList(), s = sumEntries(list), rows = monthRows(list), LK = linesOf(s).map(x => x.k), rel = [...corpoOf(list), ...(o.relazione ? relazioniOf(list) : [])];
@@ -823,6 +852,7 @@ function viewConto() {
   const voceNames = Object.keys(s.voci);
   const committenti = [...new Set(S.cfg.cantieri.map(c => c.committente).filter(Boolean))];
   const multi = new Set(list.map(e => e.cantiereId)).size > 1;
+  const cSit = o.cantiere ? cantiereById(o.cantiere) : null;
   return `
   <h2>Conto ore e importi</h2>
   <section class="card">
@@ -834,6 +864,7 @@ function viewConto() {
     <div class="actions">${periodChips("ct")}</div>
     <label class="toggle"><input type="checkbox" id="ct-aperte" ${o.soloAperte ? "checked" : ""}> Solo giornate non ancora contabilizzate</label>
   </section>
+  ${cSit ? situazioneBox(cSit) : `<div class="muted" style="font-size:13px">Scegli un cantiere per vedere fatturato, da fatturare e residuo dell'affidamento.</div>`}
   ${contoCategorie(s, rel, voceNames, aff, list)}
   ${rows.length ? `<div class="tablewrap"><table>
     <thead><tr><th>Periodo</th>${LK.map(k => `<th class="n cat cat-arch">${LINES[k].lab}</th><th class="n cat cat-arch">Importo</th>`).join("")}${voceNames.map(k => `<th class="n cat cat-${catVoce(k)}">${esc(k)}</th><th class="n cat cat-${catVoce(k)}">Importo</th>`).join("")}<th class="n">Totale</th></tr></thead>
