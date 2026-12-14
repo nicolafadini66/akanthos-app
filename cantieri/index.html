@@ -80,7 +80,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 7 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 8 · © 2026 Nicola Fadini</span>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
   <button id="bRub">Rubrica</button>
@@ -160,7 +160,29 @@ async function count(h,depth=0){let f=0,b=0;if(!h)return {f,b};for await(const [
 const mb=b=>b>1e9?(b/1e9).toFixed(1)+' GB':b>1e6?(b/1e6).toFixed(0)+' MB':Math.round(b/1e3)+' KB';
 
 /* ---------- dati ---------- */
-async function load(){const t=await readText(root,DBFILE);if(t){try{const j=JSON.parse(t);D={versione:3,cantieri:j.cantieri||[],liste:{committenti:[...new Set([...(j.liste?.committenti||[]),...COMM])],soci:j.liste?.soci||[]},rubrica:j.rubrica||[],accordi:j.accordi||[]};migraStati(j.versione||1)}catch{toast('Il file '+DBFILE+' non si legge: non lo tocco');root=null}}}
+/* ---------- unione con modifiche fatte da altri (altra finestra, Claude, Assistente documenti) ---------- */
+let fileStamp=0,base=null;
+const snap=()=>JSON.parse(JSON.stringify(D));
+async function stampOf(){try{return (await (await root.getFileHandle(DBFILE)).getFile()).lastModified}catch{return 0}}
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function merge3(L,B,R,key){const m=new Map(),ids=new Set([...L,...B,...R].map(key));
+  const bL=new Map(L.map(x=>[key(x),x])),bB=new Map(B.map(x=>[key(x),x])),bR=new Map(R.map(x=>[key(x),x]));const out=[];
+  for(const k of ids){const l=bL.get(k),b=bB.get(k),r=bR.get(k);
+    if(l&&r){out.push(same(l,b)?r:same(r,b)?l:((r.upd||0)>(l.upd||0)?r:l))}
+    else if(l&&!r){if(!b||!same(l,b))out.push(l)}
+    else if(r&&!l){if(!b||!same(r,b))out.push(r)}}
+  return out}
+function unisci(R){const B=base||{cantieri:[],accordi:[],rubrica:[],liste:{committenti:[],soci:[]}};
+  const kR=x=>(x.email||'').toLowerCase()||x.nome||JSON.stringify(x);
+  D.cantieri=merge3(D.cantieri,B.cantieri||[],R.cantieri||[],x=>x.id);
+  D.accordi=merge3(D.accordi||[],B.accordi||[],R.accordi||[],x=>x.id);
+  D.rubrica=merge3(D.rubrica||[],B.rubrica||[],R.rubrica||[],kR);
+  D.liste.committenti=[...new Set([...D.liste.committenti,...(R.liste?.committenti||[])])];
+  D.liste.soci=[...new Set([...D.liste.soci,...(R.liste?.soci||[])])]}
+async function ricontrolla(){if(!root||dirty)return;const st=await stampOf();if(!st||st===fileStamp)return;
+  await load();renderAll();toast('Archivio aggiornato: ho caricato le modifiche salvate da un\'altra parte')}
+window.addEventListener('focus',ricontrolla);document.addEventListener('visibilitychange',()=>{if(!document.hidden)ricontrolla()});
+async function load(){fileStamp=await stampOf();const t=await readText(root,DBFILE);if(t){try{const j=JSON.parse(t);D={versione:3,cantieri:j.cantieri||[],liste:{committenti:[...new Set([...(j.liste?.committenti||[]),...COMM])],soci:j.liste?.soci||[]},rubrica:j.rubrica||[],accordi:j.accordi||[]};migraStati(j.versione||1);base=snap()}catch{toast('Il file '+DBFILE+' non si legge: non lo tocco');root=null}}}
 function migraStati(v){if(v>=3)return;const y=new Date().getFullYear();let n=0;
   for(const c of D.cantieri){const o=c.stato;c.stato=stOf(c);
     if(c.stato==='in corso'&&c.chi==='FADINI'){if(/000-DA FARE/i.test(c.cartella||''))c.stato='chiuso – relazione da fare';else if(+c.anno<y)c.stato='consegnato'}
@@ -169,7 +191,9 @@ function migraStati(v){if(v>=3)return;const y=new Date().getFullYear();let n=0;
 let sT=null;
 function save(){dirty=true;clearTimeout(sT);sT=setTimeout(async()=>{if(!root)return;try{
   const old=await readText(root,DBFILE);if(old)await writeFile(root,'CANTIERI AKANTHOS - copia precedente.json',old);
-  await writeFile(root,DBFILE,JSON.stringify(D,null,1));dirty=false;connBar()}catch(e){toast('Salvataggio non riuscito: '+e.message)}},600)}
+  const st=await stampOf();
+  if(old&&fileStamp&&st!==fileStamp){try{unisci(JSON.parse(old));toast('Il file era stato modificato da un\'altra parte: ho unito le modifiche');setTimeout(renderAll,50)}catch{}}
+  await writeFile(root,DBFILE,JSON.stringify(D,null,1));fileStamp=await stampOf();base=snap();dirty=false;connBar()}catch(e){toast('Salvataggio non riuscito: '+e.message)}},600)}
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 const C=()=>D.cantieri.find(c=>c.id===cur);
 const nomeC=c=>[c.localita,c.nome].filter(Boolean).join(' – ')||'(senza nome)';
