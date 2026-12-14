@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 9 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 10 · © 2026 Nicola Fadini</span>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
   <button id="bRub">Rubrica</button>
@@ -134,8 +134,8 @@ const STV5={'da iniziare':'affidato','incerto':'preventivo','finito':'consegnato
 const stOf=c=>STATI.includes(c.stato)?c.stato:(STV5[c.stato]||'preventivo');
 const stTag=c=>{const v=stOf(c);return `<span class="tag st" style="background:${STCOL[v]};border-color:${STCOL[v]}">${v}</span>`};
 const TIPI=['controllo in corso d\'opera','sondaggi preventivi','scavo archeologico','lettura carotaggi','rilievo','altro'];
-const SUB_F=['OFFERTA E CONTRATTO','STATINI','FATTURE','DA ICLOUD','FOTO','VOLI E ORTOFOTO','SCHEDE US','SEZIONI','PLANIMETRIE','REPORT','MATRIX','ELENCHI','DATI','STESURA RELAZIONE'];
-const SUB_A=['OFFERTA E CONTRATTO','DOCUMENTI DI PROGETTO','CORRISPONDENZA'];
+const SUB_F=['SOPRINTENDENZA','OFFERTA E CONTRATTO','STATINI','FATTURE','DA ICLOUD','FOTO','VOLI E ORTOFOTO','SCHEDE US','SEZIONI','PLANIMETRIE','REPORT','MATRIX','ELENCHI','DATI','STESURA RELAZIONE'];
+const SUB_A=['SOPRINTENDENZA','OFFERTA E CONTRATTO','DOCUMENTI DI PROGETTO','CORRISPONDENZA'];
 const SUB_P=SUB_A;
 const MOD_DIR='DOCUMENTI GARE';
 const SUB_C=['FOTO','IMMAGINI','SCHEDE ED ELENCHI','SEZIONI','TAVOLE','MATRIX'];
