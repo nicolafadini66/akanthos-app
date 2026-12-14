@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 16 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 17 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
@@ -243,14 +243,7 @@ const PRES_URL='https://script.google.com/macros/s/AKfycbzxdNHFPYd_uTBgVdPH4wJz4
 const pcGet=()=>{try{return JSON.parse(localStorage.getItem('pc-api'))||{}}catch{return {}}};
 const pcSet=o=>{try{localStorage.setItem('pc-api',JSON.stringify({...pcGet(),...o}))}catch{}};
 let PRES={docs:null,at:0,err:''};
-async function pLogin(){let u=pcGet().lastUser||'fadini',p='';
-  const ok=await ask2('Accesso a Presenze cantiere',`<p>Per mandare i dati a Presenze serve il tuo accesso (lo stesso che usi nell'app). Lo chiedo una volta: poi Cantieri e Presenze sul PC lo condividono.</p>
-   <div class="grid"><div><label class="f" for="pU">Nome utente</label><input id="pU" value="${esc(u)}"></div><div><label class="f" for="pP">PIN</label><input id="pP" type="password" inputmode="numeric"></div></div>`,
-   ()=>{$('#pU').oninput=e=>u=e.target.value.trim();$('#pP').oninput=e=>p=e.target.value.trim();setTimeout(()=>$('#pP').focus(),50)});
-  if(!ok||!p)return false;
-  const r=await fetch(pcGet().url||PRES_URL,{method:'POST',body:JSON.stringify({action:'login',username:u,pin:p})});const j=await r.json();
-  if(j.error){toast('Presenze: '+j.error);return false}
-  pcSet({url:pcGet().url||PRES_URL,token:j.token,user:j.user,lastUser:u});return true}
+async function pLogin(){return accessoUnico('presenze')}
 async function pCall(action,payload={},retry=true){let A=pcGet();
   if(!A.token){if(!await pLogin())throw new Error('accesso a Presenze non fatto');A=pcGet()}
   let r;try{r=await fetch(A.url||PRES_URL,{method:'POST',body:JSON.stringify({action,token:A.token,...payload})})}catch{throw new Error('nessuna connessione con Presenze')}
@@ -333,14 +326,27 @@ const TAC={
 const tGet=k=>{try{return JSON.parse(localStorage.getItem(TAC[k].key))||{}}catch{return {}}};
 const tUrl=k=>tGet(k).url||TAC[k].url;
 const tSet=(k,o)=>{try{const cur=tGet(k);localStorage.setItem(TAC[k].key,JSON.stringify({...cur,url:cur.url||TAC[k].url,...o}))}catch{}};
-async function tLogin(k,msg){let u=tGet(k).user?.username||tGet(k).lastUser||pcGet().lastUser||'fadini',p='';
-  const ok=await ask2('Accesso al '+TAC[k].nome,`${msg?`<p class="no">${esc(msg)}</p>`:''}<p>Serve il tuo accesso al ${TAC[k].nome}: nome utente e PIN che usi nell'app (possono essere diversi da quelli di Presenze). Lo chiedo una volta: poi Cantieri e il Taccuino sul PC lo condividono.</p>
-   <div class="grid"><div><label class="f" for="tU">Nome utente</label><input id="tU" value="${esc(u)}"></div><div><label class="f" for="tP">PIN</label><input id="tP" type="password" inputmode="numeric"></div></div>`,
-   ()=>{$('#tU').oninput=e=>u=e.target.value.trim();$('#tP').oninput=e=>p=e.target.value.trim();setTimeout(()=>$('#tP').focus(),50)});
+async function tLogin(k){return accessoUnico(k)}
+/* accesso unico: un PIN per Presenze e i due Taccuini, ciascuno con il suo nome utente */
+const ACC=[['presenze','Presenze cantiere'],['scavo','Taccuino di scavo'],['sondaggi','Taccuino sondaggi']];
+const accUser=k=>k==='presenze'?(pcGet().lastUser||'fadini'):(tGet(k).user?.username||tGet(k).lastUser||'nicola');
+const accUrl=k=>k==='presenze'?(pcGet().url||PRES_URL):tUrl(k);
+const accHas=k=>!!(k==='presenze'?pcGet().token:tGet(k).token);
+async function accessoUnico(serve,msg){const us={};ACC.forEach(([k])=>us[k]=accUser(k));let p='';
+  const ok=await ask2('Accesso alle app',`${msg?`<p class="no">${msg}</p>`:''}<p>Scrivi il PIN una volta sola: entro in Presenze e nei due Taccuini, ciascuno con il suo nome utente.</p>
+   <table class="aqt">${ACC.map(([k,n])=>`<tr><td>${n}${accHas(k)?' <span class="mut">(già dentro)</span>':''}</td><td><input class="accU" data-k="${k}" value="${esc(us[k])}" style="max-width:180px"></td></tr>`).join('')}</table>
+   <div style="margin-top:10px"><label class="f" for="accP">PIN</label><input id="accP" type="password" inputmode="numeric" style="max-width:180px"></div>`,
+   ()=>{document.querySelectorAll('.accU').forEach(el=>el.oninput=()=>us[el.dataset.k]=el.value.trim().toLowerCase());$('#accP').oninput=e=>p=e.target.value.trim();setTimeout(()=>$('#accP').focus(),50)});
   if(!ok||!p)return false;
-  let j;try{j=await (await fetch(tUrl(k),{method:'POST',body:JSON.stringify({action:'login',username:u,pin:p})})).json()}catch{return tLogin(k,'Nessuna connessione con l\'archivio del Taccuino: controlla internet e riprova.')}
-  if(j.error)return tLogin(k,'Il Taccuino risponde: «'+j.error+'». Controlla nome utente e PIN.');
-  tSet(k,{token:j.token,user:j.user,archivio:j.archivio,lastUser:u});return true}
+  const esiti=await Promise.all(ACC.map(async([k,n])=>{if(accHas(k)&&k!==serve&&!serve?.startsWith?.('tutte'))return [k,n,'ok'];
+    try{const j=await (await fetch(accUrl(k),{method:'POST',body:JSON.stringify({action:'login',username:us[k],pin:p})})).json();
+      if(j.error)return [k,n,j.error];
+      if(k==='presenze')pcSet({url:accUrl(k),token:j.token,user:j.user,lastUser:us[k]});else tSet(k,{token:j.token,user:j.user,archivio:j.archivio,lastUser:us[k]});
+      return [k,n,'ok']}catch{return [k,n,'nessuna connessione']}}));
+  const ko=esiti.filter(e=>e[2]!=='ok');
+  if(ko.find(e=>e[0]===serve)||(serve==='tutte'&&ko.length))return accessoUnico(serve,'Non sono entrato in: '+ko.map(e=>`${esc(e[1])} («${esc(e[2])}»)`).join(', ')+'. Controlla il nome utente o il PIN di quell\'app.');
+  if(ko.length)toast('Non entrato in '+ko.map(e=>e[1]).join(', ')+': controlla nome utente o PIN');else toast('Accesso fatto a Presenze e ai Taccuini');
+  return true}
 async function tCall(k,action,payload={},retry=true){let A=tGet(k);
   if(!A.token){if(!await tLogin(k))throw new Error('accesso al Taccuino non fatto');A=tGet(k)}
   let r;try{r=await fetch(tUrl(k),{method:'POST',body:JSON.stringify({action,token:A.token,...payload})})}catch{throw new Error('nessuna connessione con il Taccuino')}
@@ -445,7 +451,7 @@ async function daFare(){const M=$('#main'),A=D.cantieri,attivi=A.filter(c=>!['co
   const aq=(D.accordi||[]).map(a=>{const cs=A.filter(c=>c.aq===a.id),tot=cs.reduce((t,c)=>t+eurN(c.importo),0),max=eurN(a.importo),gg=a.al?-giorniDa(a.al):null;return {a,tot,max,gg}})
     .filter(x=>(x.gg!==null&&x.gg<=120)||(x.max&&x.max-x.tot<x.max*0.1));
   const sez=(t,n,body,vuoto)=>`<div class="card"><h3 style="margin-top:0">${t} ${n?`<span class="tag">${n}</span>`:''}</h3>${n?body:`<p class="mut" style="margin:0">${vuoto}</p>`}</div>`;
-  M.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Da fare · ${dLunga(oggi())}</h2><div class="row"><button id="bBk">Salva copia degli archivi</button><button id="bIcs">Scadenze nel Calendario (.ics)</button></div></div>
+  M.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Da fare · ${dLunga(oggi())}</h2><div class="row"><button id="bAcc">Accesso alle app</button><button id="bBk">Salva copia degli archivi</button><button id="bIcs">Scadenze nel Calendario (.ics)</button></div></div>
   ${sez('Relazioni da consegnare',rel.length,rel.map(c=>riga(c,c.dScad?(scad(c)==='late'?`scaduta il ${fd(c.dScad)}`:`scade il ${fd(c.dScad)}`):'nessuna scadenza indicata',scad(c)==='late'?'no':scad(c)==='soon'?'wa':'mut')).join(''),'Nessuna relazione in attesa.')}
   ${sez('Preventivi da sollecitare',prev.length,prev.map(c=>riga(c,`inviato il ${fd(c.dPrev)}, ${giorniDa(c.dPrev)} giorni fa, nessuna risposta`,'wa')).join(''),'Nessun preventivo senza risposta da più di 30 giorni (conta quelli con la data di invio).')}
   ${sez('Fatture non ancora incassate',fatt.length,fatt.map(([c,f])=>riga(c,`fattura n. ${esc(f.numero||'?')} del ${fd(f.data)} · ${f.importo?eurF(eurN(f.importo)):'importo da inserire'} · ${giorniDa(f.data)} giorni`,giorniDa(f.data)>60?'no':'wa')).join('')+`<p class="mut" style="font-size:12px;margin-bottom:0">Quando arriva il pagamento, scrivi la data in «Pagata il» (scheda Dati → Fatturazione).</p>`,'Nessuna fattura emessa da più di 30 giorni in attesa di pagamento.')}
@@ -456,6 +462,7 @@ async function daFare(){const M=$('#main'),A=D.cantieri,attivi=A.filter(c=>!['co
   M.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{cur=el.dataset.go;tab='dati';renderAll()});
   $('#bIcs').onclick=scaricaIcs;
   $('#bBk').onclick=salvaArchivi;
+  $('#bAcc').onclick=async()=>{PRES.docs=null;TAC.scavo.docs=TAC.sondaggi.docs=null;if(await accessoUnico('tutte'))daFare()};
   bkUltima().then(u=>{const g=u?giorniDa(u):null;if(g!==null&&g<7||!$('#main'))return;
     $('#main').querySelector('h2').parentElement.insertAdjacentHTML('afterend',`<div class="card" style="border-left:5px solid #c0392b;margin-top:10px"><p style="margin:0">${u?`L'ultima copia degli archivi di Presenze e dei Taccuini è del <b>${fd(u)}</b>, ${g} giorni fa.`:'Non hai ancora salvato una copia degli archivi di Presenze e dei Taccuini.'} <button id="bBk2" class="pr">Salvala adesso</button></p></div>`);$('#bBk2').onclick=salvaArchivi});
   tacBox(attivi);
