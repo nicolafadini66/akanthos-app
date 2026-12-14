@@ -46,11 +46,11 @@ h3{font-size:14px;margin:18px 0 8px;color:var(--br)}
 .it.on{background:#f3e4de;border-left:4px solid var(--br);padding-left:10px}
 .it b{font-size:14.5px}
 .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:10px;background:var(--soft);border:1px solid var(--ln);margin-right:4px}
-.tag.st{color:#fff;text-transform:uppercase;letter-spacing:.03em;font-weight:600}
-details.grp>summary{list-style:none;cursor:pointer;color:#fff;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase;padding:6px 14px;display:flex;justify-content:space-between;position:sticky;top:0;z-index:1}
+.tag.st{color:#fff;font-weight:600}
+details.grp>summary{list-style:none;cursor:pointer;color:#fff;font-weight:700;font-size:13px;letter-spacing:.05em;text-transform:uppercase;padding:6px 14px;display:flex;justify-content:space-between;position:sticky;top:0;z-index:1}
 details.grp>summary::-webkit-details-marker{display:none}
-details.grp>summary::before{content:'▾ ';margin-right:4px}details.grp:not([open])>summary::before{content:'▸ '}
-details.grp>summary span{background:rgba(255,255,255,.25);border-radius:9px;padding:0 8px}
+details.grp>summary::before{content:'▾';margin-right:8px}details.grp:not([open])>summary::before{content:'▸'}
+details.grp>summary span{background:rgba(255,255,255,.25);border-radius:9px;padding:0 8px;margin-left:auto}
 .tag.F{background:var(--br);color:#fff;border-color:var(--br)}
 .tag.late{background:var(--err);color:#fff;border-color:var(--err)}
 .tag.soon{background:var(--warn);color:#fff;border-color:var(--warn)}
@@ -122,11 +122,12 @@ const DBFILE='CANTIERI AKANTHOS.json';
 const SOPR=['Soprintendenza Archeologia, Belle Arti e Paesaggio per le province di Ravenna, Forlì-Cesena e Rimini','Soprintendenza Archeologia, Belle Arti e Paesaggio per la città metropolitana di Bologna','Soprintendenza Archeologia, Belle Arti e Paesaggio per le province di Modena, Reggio Emilia e Ferrara','Soprintendenza Archeologia, Belle Arti e Paesaggio per le province di Parma e Piacenza'];
 const MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 const dLunga=s=>{if(!s)return '';const [y,m,d]=s.split('-');return `${+d} ${MESI[+m-1]} ${y}`};
-const STATI=['in corso','da iniziare','incerto','finito','perso'];
-const STCOL={'in corso':'#2e7d4f','da iniziare':'#2f6fb0','incerto':'#c99700','finito':'#7a7a7a','perso':'#b3362e'};
-const STGRP={'in corso':'In corso','da iniziare':'Da iniziare','incerto':'Incerti','finito':'Finiti','perso':'Persi'};
-const STOLD={'preventivo':'incerto','affidato':'da iniziare','sospeso':'in corso','chiuso – relazione da fare':'finito','consegnato':'finito','non affidato':'perso'};
-const stOf=c=>STOLD[c.stato]||(STATI.includes(c.stato)?c.stato:'incerto');
+const STATI=['preventivo','affidato','in corso','sospeso','chiuso – relazione da fare','consegnato','non affidato'];
+/* ordine dell'elenco e colori degli stati */
+const ORD=['in corso','affidato','sospeso','preventivo','chiuso – relazione da fare','consegnato','non affidato'];
+const STCOL={'in corso':'#2e7d4f','affidato':'#2f6fb0','sospeso':'#d07a1c','preventivo':'#c99700','chiuso – relazione da fare':'#7b4fa0','consegnato':'#7a7a7a','non affidato':'#b3362e'};
+const STV5={'da iniziare':'affidato','incerto':'preventivo','finito':'consegnato','perso':'non affidato'};
+const stOf=c=>STATI.includes(c.stato)?c.stato:(STV5[c.stato]||'preventivo');
 const stTag=c=>{const v=stOf(c);return `<span class="tag st" style="background:${STCOL[v]};border-color:${STCOL[v]}">${v}</span>`};
 const TIPI=['controllo in corso d\'opera','sondaggi preventivi','scavo archeologico','lettura carotaggi','rilievo','altro'];
 const SUB_F=['OFFERTA E CONTRATTO','STATINI','DA ICLOUD','FOTO','VOLI E ORTOFOTO','SCHEDE US','SEZIONI','PLANIMETRIE','REPORT','MATRIX','ELENCHI','DATI','STESURA RELAZIONE'];
@@ -137,7 +138,7 @@ const SUB_C=['FOTO','IMMAGINI','SCHEDE ED ELENCHI','SEZIONI','TAVOLE','MATRIX'];
 const LINKS=[['Taccuino di scavo','https://nicolafadini66.github.io/taccuino/'],['Taccuino sondaggi','https://nicolafadini66.github.io/Taccuino-Sondaggi/'],['Matrix di Harris','https://claude.ai/artifact/D9NCupXzAzTCvq2UoEGSQy']];
 const COMM=['Streicher','Romagna Acque','IEME srl','Provincia FC','Comune di Ferrara','Bakery Spa','Orogel','CADF - Porto Garibaldi','IGT','Università di Ferrara','Capriello','Comune di Forlì','Medri Costruzioni'];
 
-let D={versione:2,cantieri:[],liste:{committenti:COMM.slice(),soci:[]},rubrica:[]};
+let D={versione:3,cantieri:[],liste:{committenti:COMM.slice(),soci:[]},rubrica:[]};
 let root=null,nas=null,cur=null,tab='dati',fChi='FADINI',dirty=false;
 
 /* ---------- archivio handle (IndexedDB) ---------- */
@@ -156,10 +157,12 @@ async function count(h,depth=0){let f=0,b=0;if(!h)return {f,b};for await(const [
 const mb=b=>b>1e9?(b/1e9).toFixed(1)+' GB':b>1e6?(b/1e6).toFixed(0)+' MB':Math.round(b/1e3)+' KB';
 
 /* ---------- dati ---------- */
-async function load(){const t=await readText(root,DBFILE);if(t){try{const j=JSON.parse(t);D={versione:2,cantieri:j.cantieri||[],liste:{committenti:[...new Set([...(j.liste?.committenti||[]),...COMM])],soci:j.liste?.soci||[]},rubrica:j.rubrica||[]};migraStati(j.versione||1)}catch{toast('Il file '+DBFILE+' non si legge: non lo tocco');root=null}}}
-function migraStati(v){if(v>=2)return;const y=new Date().getFullYear();let n=0;
-  for(const c of D.cantieri){const o=c.stato;c.stato=stOf(c);if(o==='in corso'&&c.chi==='FADINI'&&+c.anno<y)c.stato='finito';if(c.stato!==o)n++}
-  D.versione=2;if(n){save();setTimeout(()=>toast(n+' cantieri passati ai nuovi stati: controlla quelli segnati «finito»'),800)}}
+async function load(){const t=await readText(root,DBFILE);if(t){try{const j=JSON.parse(t);D={versione:3,cantieri:j.cantieri||[],liste:{committenti:[...new Set([...(j.liste?.committenti||[]),...COMM])],soci:j.liste?.soci||[]},rubrica:j.rubrica||[]};migraStati(j.versione||1)}catch{toast('Il file '+DBFILE+' non si legge: non lo tocco');root=null}}}
+function migraStati(v){if(v>=3)return;const y=new Date().getFullYear();let n=0;
+  for(const c of D.cantieri){const o=c.stato;c.stato=stOf(c);
+    if(c.stato==='in corso'&&c.chi==='FADINI'){if(/000-DA FARE/i.test(c.cartella||''))c.stato='chiuso – relazione da fare';else if(+c.anno<y)c.stato='consegnato'}
+    if(c.stato!==o)n++}
+  D.versione=3;if(n){save();setTimeout(()=>toast('Stati aggiornati su '+n+' cantieri: quelli degli anni passati ora sono «consegnato» o «relazione da fare», controllali'),800)}}
 let sT=null;
 function save(){dirty=true;clearTimeout(sT);sT=setTimeout(async()=>{if(!root)return;try{
   const old=await readText(root,DBFILE);if(old)await writeFile(root,'CANTIERI AKANTHOS - copia precedente.json',old);
@@ -178,7 +181,7 @@ async function lavoriName(anno){if(lavCache[anno])return lavCache[anno];const y=
   return lavCache[anno]=n||`1 - LAVORI ${anno}`}
 async function fixBase(c){if(c.chi==='FADINI')return;c._lav=await lavoriName(c.anno)}
 const consName=c=>(`${(c.localita||'').toUpperCase()}, ${c.nome||''} - RELAZIONE`).replace(/[\\/:*?"<>|]/g,'');
-function scad(c){if(!c.dScad||c.dCons||stOf(c)==='perso')return '';const d=(new Date(c.dScad)-new Date(oggi()))/864e5;return d<0?'late':d<=30?'soon':''}
+function scad(c){if(!c.dScad||['consegnato','non affidato'].includes(stOf(c)))return '';const d=(new Date(c.dScad)-new Date(oggi()))/864e5;return d<0?'late':d<=30?'soon':''}
 
 /* ---------- barra di collegamento ---------- */
 function connBar(){$('#conn').innerHTML=`<span><span class="dot${root?' on':''}"></span>AKANTHOS su disco${root?` · ${D.cantieri.length} cantieri${dirty?' · salvo…':''}`:''}</span>
@@ -190,18 +193,18 @@ async function pickRoot(){try{const h=await showDirectoryPicker({id:'akE',mode:'
 async function pickNas(){try{const h=await showDirectoryPicker({id:'akN',mode:'readwrite'});nas=h;await hSet('nas',h);connBar();if(cur)renderMain();toast('NAS collegato')}catch(e){if(e.name!=='AbortError')toast(e.message)}}
 
 /* ---------- elenco ---------- */
-$('#fSt').innerHTML='<option value="">Tutti gli stati</option><option value="aperti">Solo in corso, da iniziare e incerti</option>'+STATI.map(s=>`<option value="${s}">${STGRP[s]}</option>`).join('');
+$('#fSt').innerHTML='<option value="">Tutti gli stati</option><option value="aperti">Solo aperti</option>'+STATI.map(s=>`<option>${s}</option>`).join('');
 $('#fSt').value='';
 $('#fChi').onclick=e=>{const b=e.target.closest('button');if(!b)return;fChi=b.dataset.v;document.querySelectorAll('#fChi button').forEach(x=>x.classList.toggle('on',x===b));renderList()};
 $('#fQ').oninput=renderList;$('#fSt').onchange=renderList;
 function renderList(){const q=$('#fQ').value.toLowerCase(),st=$('#fSt').value;
-  const L=D.cantieri.filter(c=>(!fChi||c.chi===fChi)&&(!st||(st==='aperti'?!['finito','perso'].includes(stOf(c)):stOf(c)===st))&&(!q||[c.localita,c.nome,c.committente,c.socio].join(' ').toLowerCase().includes(q)))
+  const L=D.cantieri.filter(c=>(!fChi||c.chi===fChi)&&(!st||(st==='aperti'?!['consegnato','non affidato'].includes(stOf(c)):stOf(c)===st))&&(!q||[c.localita,c.nome,c.committente,c.socio].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>(b.anno||0)-(a.anno||0)||cmp(nomeC(a),nomeC(b)));
   const item=c=>{const s=scad(c);return `<div class="it${c.id===cur?' on':''}" data-id="${c.id}" style="border-left:5px solid ${STCOL[stOf(c)]}"><b>${esc(nomeC(c))}</b>
     <span class="mut">${esc(c.committente||'committente da indicare')} · ${esc(c.anno||'')}</span>
     <span>${stTag(c)}<span class="tag${c.chi==='FADINI'?' F':''}">${esc(etich(c))}</span>${s?`<span class="tag ${s}">${s==='late'?'relazione scaduta':'scadenza '+fd(c.dScad)}</span>`:''}</span></div>`};
-  $('#list').innerHTML=L.length?STATI.map(v=>{const g=L.filter(c=>stOf(c)===v);if(!g.length)return '';
-    return `<details class="grp" ${v==='finito'||v==='perso'?'':'open'}><summary style="background:${STCOL[v]}">${STGRP[v]} <span>${g.length}</span></summary>${g.map(item).join('')}</details>`}).join(''):`<p class="mut" style="padding:14px">${root?'Nessun cantiere con questi filtri.':'Collega la cartella AKANTHOS per iniziare.'}</p>`;
+  $('#list').innerHTML=L.length?ORD.map(v=>{const g=L.filter(c=>stOf(c)===v);if(!g.length)return '';
+    return `<details class="grp" ${v==='consegnato'||v==='non affidato'?'':'open'}><summary style="background:${STCOL[v]}">${v} <span>${g.length}</span></summary>${g.map(item).join('')}</details>`}).join(''):`<p class="mut" style="padding:14px">${root?'Nessun cantiere con questi filtri.':'Collega la cartella AKANTHOS per iniziare.'}</p>`;
   $('#list').querySelectorAll('.it').forEach(el=>el.onclick=()=>{cur=el.dataset.id;tab='dati';renderAll()})}
 
 /* ---------- scheda ---------- */
@@ -241,7 +244,7 @@ function tDati(c){
   $('#tb').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{const k=el.dataset.k,v=el.value.trim(),old=c[k];c[k]=v;c.upd=Date.now();
     if(k==='committente'&&v&&!D.liste.committenti.includes(v))D.liste.committenti.push(v);
     if(k==='socio'&&v&&!D.liste.soci.includes(v))D.liste.soci.push(v);
-    if(k==='chi'&&c.cartella&&old!==v){toast('Ora sposta la cartella dalla scheda «Cartelle»');if(v!=='PREVENTIVO'&&stOf(c)==='incerto')c.stato='da iniziare'}
+    if(k==='chi'&&c.cartella&&old!==v){toast('Ora sposta la cartella dalla scheda «Cartelle»');if(v!=='PREVENTIVO'&&c.stato==='preventivo')c.stato='affidato'}
     save();if(['chi','localita','nome','anno','stato','committente','socio'].includes(k))renderAll()});
   $('#xDel').onclick=async()=>{if(await ask2('Togliere «'+esc(nomeC(c))+'» dall\'elenco?','<p>Le cartelle e i file sul disco non vengono toccati.</p>')){D.cantieri=D.cantieri.filter(x=>x!==c);cur=null;save();renderAll()}}}
 
@@ -308,7 +311,7 @@ async function tPrev(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p
     const od=await d.getDirectoryHandle('OFFERTA E CONTRATTO',{create:true});
     let nm=`${(c.localita||'').toUpperCase()}, ${c.nome||''} - ${c.tipo||'Controllo archeologico'} - OFFERTA`.replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim(),fn=nm+'.ods',i=2;
     while(true){try{await od.getFileHandle(fn);fn=`${nm} (${i++}).ods`}catch{break}}
-    await writeFile(od,fn,out);if(!c.dAff&&!c.stato)c.stato='incerto';save();toast('Creato: '+fn);tPrev(c)}catch(e){toast('Non riesco a creare il preventivo: '+e.message)}}}
+    await writeFile(od,fn,out);if(c.stato!=='preventivo'&&!c.dAff)c.stato='preventivo';save();toast('Creato: '+fn);tPrev(c)}catch(e){toast('Non riesco a creare il preventivo: '+e.message)}}}
 
 /* ---------- posta: lettura .eml (anche PEC) ---------- */
 const bin2u8=s=>{const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i)&255;return u};
@@ -381,7 +384,7 @@ async function tPosta(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,
   const go=async fs=>{if(!fs.length)return;$('#pOut').textContent='Archivio…';try{const L=await archivia(c,fs,$('#pDest').value);
     const aff=L.find(m=>/determin|affidament|aggiudic|ordine|incarico/i.test(m.oggetto));
     $('#pOut').innerHTML=`<span class="ok">Archiviate ${L.length} voci</span> in ${esc($('#pDest').value)}: ${L.map(m=>esc(m.oggetto)+(m.allegati.length?` (${m.allegati.length} allegati)`:'')).join(' · ')}`;
-    if(aff&&stOf(c)==='incerto'&&await ask2('È l\'affidamento?',`<p>«${esc(aff.oggetto)}» del ${fd(aff.data)} sembra un affidamento. Segno il cantiere come <b>affidato</b> con questa data?</p>`)){c.stato='da iniziare';c.dAff=aff.data;save();renderAll();tab='posta'}
+    if(aff&&c.stato==='preventivo'&&await ask2('È l\'affidamento?',`<p>«${esc(aff.oggetto)}» del ${fd(aff.data)} sembra un affidamento. Segno il cantiere come <b>affidato</b> con questa data?</p>`)){c.stato='affidato';c.dAff=aff.data;save();renderAll();tab='posta'}
     else tPosta(c)}catch(e){$('#pOut').textContent='Non riesco ad archiviare: '+e.message}};
   const dz=$('#drop');dz.ondragover=e=>{e.preventDefault();dz.style.borderColor='var(--hot)'};dz.ondragleave=()=>dz.style.borderColor='';
   dz.ondrop=e=>{e.preventDefault();dz.style.borderColor='';go([...e.dataTransfer.files])};
@@ -526,7 +529,7 @@ $('#bNew').onclick=async()=>{if(!root)return pickRoot();
   const ok=await ask2('Nuovo cantiere',`<div class="grid"><div><label class="f">Località</label><input id="nL"></div><div><label class="f">Cantiere</label><input id="nN"></div>
    <div><label class="f">Anno</label><input id="nA" type="number" value="${new Date().getFullYear()}"></div><div><label class="f">Chi lo segue</label><select id="nC"><option>PREVENTIVO</option><option>FADINI</option><option>di altri</option></select></div></div>`);
   if(!ok)return;const v=window.__new;if(!v.localita&&!v.nome)return;
-  const c={id:uid(),...v,stato:v.chi==='PREVENTIVO'?'incerto':'da iniziare',dPrev:oggi(),upd:Date.now()};D.cantieri.push(c);cur=c.id;tab=v.chi==='PREVENTIVO'?'prev':'dati';fChi=c.chi;document.querySelectorAll('#fChi button').forEach(x=>x.classList.toggle('on',x.dataset.v===fChi));save();renderAll()};
+  const c={id:uid(),...v,stato:v.chi==='PREVENTIVO'?'preventivo':'affidato',dPrev:oggi(),upd:Date.now()};D.cantieri.push(c);cur=c.id;tab=v.chi==='PREVENTIVO'?'prev':'dati';fChi=c.chi;document.querySelectorAll('#fChi button').forEach(x=>x.classList.toggle('on',x.dataset.v===fChi));save();renderAll()};
 $('#bImp').onclick=async()=>{if(!root)return pickRoot();toast('Leggo le cartelle…');
   const used=new Set(D.cantieri.map(c=>(c.cartella||pathOf(c)).toLowerCase())),found=[];
   const fad=await tryDir(root,'00_RELAZIONI FADINI');
@@ -540,7 +543,7 @@ $('#bImp').onclick=async()=>{if(!root)return pickRoot();toast('Leggo le cartelle
    ()=>{$('#iA').onclick=()=>document.querySelectorAll('.ic').forEach(x=>x.checked=true);$('#iN').onclick=()=>document.querySelectorAll('.ic').forEach(x=>x.checked=false)});
   if(!ok)return;const pick=window.__imp;let k=0;
   for(const i of pick){const f=nf[i];const parts=f.n.split(/\s*_\s*|\s+-\s+|,\s*/).filter(Boolean);
-    D.cantieri.push({id:uid(),localita:tc(parts[0]||f.n),nome:tc(parts.slice(1).join(' – ')),anno:f.anno,chi:f.chi,stato:f.chi==='PREVENTIVO'?'incerto':(+f.anno<new Date().getFullYear()?'finito':'in corso'),cartella:f.p,upd:Date.now()});k++}
+    D.cantieri.push({id:uid(),localita:tc(parts[0]||f.n),nome:tc(parts.slice(1).join(' – ')),anno:f.anno,chi:f.chi,stato:f.chi==='PREVENTIVO'?'preventivo':/000-DA FARE/i.test(f.p)?'chiuso – relazione da fare':(+f.anno<new Date().getFullYear()?'consegnato':'in corso'),cartella:f.p,upd:Date.now()});k++}
   save();renderAll();toast(`${k} cantieri aggiunti`)};
 const tc=s=>String(s||'').toLowerCase().replace(/(^|[\s'’(–-])([a-zàèéìòù])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\bUs\b|\bUsm\b|\bUnife\b|\bPmr\b|\bE45\b|\bSmc\b/gi,m=>m.toUpperCase());
 
