@@ -382,8 +382,7 @@ async function tPosta(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,
   $('#mTb').onclick=async()=>{keep();save();const to=$('#mt').value.trim();if(!to)return toast('Indica il destinatario');if(!h)return toast('Prima crea la cartella del cantiere');
     const att=c._att||[];const sub=$('#ms').value.replace(/'/g,'’'),body=$('#mb').value,from=$('#mf').value;
     const dn=`${oggi()} - ${safe(sub).slice(0,60)}`;const out=await (await (await h.getDirectoryHandle('CORRISPONDENZA',{create:true})).getDirectoryHandle('IN USCITA',{create:true})).getDirectoryHandle(dn,{create:true});
-    const html=`<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:'Century Gothic',Arial,sans-serif;font-size:10pt">${esc(body).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1">$1</a>').replace(/\n/g,'<br>')}<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-</body></html>`;
+    const html=`<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:'Century Gothic',Arial,sans-serif;font-size:10pt">${esc(body).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1">$1</a>').replace(/\n/g,'<br>')}</body></html>`;
     await writeFile(out,'testo.html',html);
     const ps=`﻿$ErrorActionPreference='Stop'
 $d = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -485,8 +484,7 @@ function riepilogo(c){const w=window.open('','_blank');if(!w){toast('Consenti le
   <h2>Date</h2><table>${r('Preventivo inviato',fd(c.dPrev))}${r('Affidamento',fd(c.dAff))}${r('Inizio lavori',fd(c.dInizio))}${r('Fine lavori',fd(c.dFine))}</table>
   ${c.note?`<h2>Note</h2><div class="n">${esc(c.note)}</div>`:''}
   <div class="f">Akanthos S.r.l. – documenti nella cartella ${esc('PER '+(c.socio||'').toUpperCase())}</div>
-  <script>setTimeout(()=>print(),300)<\/script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
-</body></html>`);w.document.close()}
+  <script>setTimeout(()=>print(),300)<\/script></body></html>`);w.document.close()}
 
 /* ---------- copia su NAS ---------- */
 async function tNas(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p);
