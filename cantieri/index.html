@@ -81,7 +81,8 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 11 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 12 · © 2026 Nicola Fadini</span>
+  <button id="bHome" class="pr">Da fare</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
   <button id="bRub">Rubrica</button>
@@ -234,21 +235,151 @@ function renderList(){const q=$('#fQ').value.toLowerCase(),st=$('#fSt').value;
   $('#list').innerHTML=L.length?ORD.map(v=>{const g=L.filter(c=>stOf(c)===v);if(!g.length)return '';
     return `<details class="grp" ${v==='consegnato'||v==='non affidato'?'':'open'}><summary style="background:${STCOL[v]}">${v} <span>${g.length}</span></summary>${g.map(item).join('')}</details>`}).join(''):`<p class="mut" style="padding:14px">${root?'Nessun cantiere con questi filtri.':'Collega la cartella AKANTHOS per iniziare.'}</p>`;
   $('#list').querySelectorAll('.it').forEach(el=>el.onclick=()=>{cur=el.dataset.id;tab='dati';renderAll()})}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='bHome'){cur=null;renderAll()}});
+
+
+/* ---------- collegamento con Presenze cantiere (stesso archivio su Foglio Google) ---------- */
+const PRES_URL='https://script.google.com/macros/s/AKfycbzxdNHFPYd_uTBgVdPH4wJz4AiCqnfsuuM_KaMWP8JxYI4Pi_0fKYWTmfDVRMYeaMNcFw/exec';
+const pcGet=()=>{try{return JSON.parse(localStorage.getItem('pc-api'))||{}}catch{return {}}};
+const pcSet=o=>{try{localStorage.setItem('pc-api',JSON.stringify({...pcGet(),...o}))}catch{}};
+let PRES={docs:null,at:0,err:''};
+async function pLogin(){let u=pcGet().lastUser||'fadini',p='';
+  const ok=await ask2('Accesso a Presenze cantiere',`<p>Per mandare i dati a Presenze serve il tuo accesso (lo stesso che usi nell'app). Lo chiedo una volta: poi Cantieri e Presenze sul PC lo condividono.</p>
+   <div class="grid"><div><label class="f" for="pU">Nome utente</label><input id="pU" value="${esc(u)}"></div><div><label class="f" for="pP">PIN</label><input id="pP" type="password" inputmode="numeric"></div></div>`,
+   ()=>{$('#pU').oninput=e=>u=e.target.value.trim();$('#pP').oninput=e=>p=e.target.value.trim();setTimeout(()=>$('#pP').focus(),50)});
+  if(!ok||!p)return false;
+  const r=await fetch(pcGet().url||PRES_URL,{method:'POST',body:JSON.stringify({action:'login',username:u,pin:p})});const j=await r.json();
+  if(j.error){toast('Presenze: '+j.error);return false}
+  pcSet({url:pcGet().url||PRES_URL,token:j.token,user:j.user,lastUser:u});return true}
+async function pCall(action,payload={},retry=true){let A=pcGet();
+  if(!A.token){if(!await pLogin())throw new Error('accesso a Presenze non fatto');A=pcGet()}
+  let r;try{r=await fetch(A.url||PRES_URL,{method:'POST',body:JSON.stringify({action,token:A.token,...payload})})}catch{throw new Error('nessuna connessione con Presenze')}
+  const j=await r.json();
+  if(j.error){if(j.code==='unauthenticated'&&retry){pcSet({token:null});return pCall(action,payload,false)}throw new Error(j.error)}
+  return j}
+async function pLoad(force){if(PRES.docs&&!force&&Date.now()-PRES.at<120000)return PRES.docs;
+  const j=await pCall('pull',{since:0});const docs={};for(const d of j.docs)if(!d.deleted)docs[d.path]=d.data;
+  PRES={docs,at:Date.now(),err:''};return docs}
+const pCfg=docs=>docs['config/principale']||{cantieri:[]};
+const pGiornate=(docs,id)=>Object.entries(docs).filter(([p,d])=>p.startsWith('presenze/')&&d.cantiereId===id).map(([,d])=>d);
+const slugP=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||('c-'+Date.now());
+const ENTE_P=/comune|regione|provincia|universit|unife|soprintend|sabap|ministero|consorzio|agenzia|ausl|anas|camera di commercio|prefettura|demanio/i;
+function parseAtto(t){t=String(t||'');const g=(re)=>{const m=re.exec(t);return m?m[1]:''};
+  const dd=/del\s+(\d{2})\/(\d{2})\/(\d{4})/i.exec(t);
+  return {cig:g(/CIG(?:\s+derivato)?\s*:?\s*([A-Z0-9]{10})/i),cup:g(/CUP\s*:?\s*([A-Z0-9]{15})/i),
+    determina:g(/(?:Det(?:ermina)?\.?|Lettera di incarico Prot\.?)\s*(?:n\.?\s*)?([\w\/\-]+)/i),dataDet:dd?`${dd[3]}-${dd[2]}-${dd[1]}`:''}}
+async function tPres(c){const tb=$('#tb');tb.innerHTML='<p class="mut">Leggo l\'archivio di Presenze…</p>';
+  let docs;try{docs=await pLoad()}catch(e){tb.innerHTML=`<div class="card"><p>Non riesco a leggere Presenze: ${esc(e.message)}</p><button id="pRetry" class="pr">Riprova</button></div>`;$('#pRetry').onclick=()=>{PRES.docs=null;tPres(c)};return}
+  const cfg=pCfg(docs),list=cfg.cantieri||[],ex=list.find(x=>x.id===c.presenzeId);
+  const ente=ENTE_P.test(c.committente||''),a=parseAtto(c.cig);
+  const pr=c.pres||{};const tar=ex?.tariffazione||pr.tariffazione||(ente?'ore':'giornate');
+  const val=(k,d)=>pr[k]??d;
+  const T=ex?.tariffe||{};const R=ex?.relazione||{};
+  const g=ex?pGiornate(docs,ex.id):[],aperte=g.filter(e=>!e.contabilizzato);
+  const tok=t=>new Set(String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(w=>w.length>3&&!['comune','ferrara','cesena','rimini','forli','controllo','corso','opera','fase','2025','2026'].includes(w)));
+  const mio=tok([c.localita,c.nome,c.committente].join(' '));
+  const simili=ex?[]:list.filter(x=>!D.cantieri.some(y=>y.presenzeId===x.id)).map(x=>({x,n:[...tok(x.nome)].filter(w=>mio.has(w)).length})).filter(o=>o.n>0).sort((a,b)=>b.n-a.n);
+  tb.innerHTML=`<div class="card"><h3 style="margin-top:0">Collegamento con Presenze cantiere</h3>
+   ${ex?`<p>Collegato a <b>${esc(ex.nome)}</b> in Presenze · ${g.length} giornate registrate, <b>${aperte.length} non ancora fatturate</b>${aperte.length?` (dal ${fd(aperte.map(e=>e.data).sort()[0])})`:''}.</p>`:`<p>Questo cantiere non è ancora in Presenze. Scegli se collegarlo a uno che c'è già o crearlo nuovo: i dati qui sotto vanno in Presenze e non devi riscriverli là.</p>`}
+   ${simili.length?`<p class="wa">Forse in Presenze c'è già: ${simili.slice(0,3).map(o=>`<button class="pLinkS" data-id="${esc(o.x.id)}">collega a «${esc(o.x.nome)}»</button>`).join(' ')}</p>`:''}
+   <div class="grid"><div><label class="f" for="pLink">Cantiere in Presenze</label><select id="pLink"><option value="">+ nuovo in Presenze</option>${list.map(x=>`<option value="${esc(x.id)}"${x.id===c.presenzeId?' selected':''}>${esc(x.nome)}${x.committente?' · '+esc(x.committente):''}</option>`).join('')}</select></div>
+   <div><label class="f" for="pNome">Nome in Presenze e nei Taccuini</label><input id="pNome" value="${esc(ex?.nome||val('nome',nomeC(c)))}"></div></div>
+   <p class="mut" style="font-size:12px">Usa lo stesso nome anche per lo scavo nei Taccuini («Località – Cantiere»): così i dati si ritrovano.</p></div>
+  <div class="card"><h3 style="margin-top:0">Tariffe e relazione</h3><div class="grid">
+   <div><label class="f" for="pTar">Si conta a</label><select id="pTar"><option value="ore"${tar==='ore'?' selected':''}>ore</option><option value="giornate"${tar==='giornate'?' selected':''}>giornate</option></select></div>
+   <div><label class="f" for="pI">I livello (€/${tar==='ore'?'ora':'giorno'})</label><input id="pI" inputmode="decimal" value="${esc(val('I',tar==='ore'?(T.I??(ente?73.85:'')):(T.gI??'')))}"></div>
+   <div><label class="f" for="pIII">III livello (€/${tar==='ore'?'ora':'giorno'})</label><input id="pIII" inputmode="decimal" value="${esc(val('III',tar==='ore'?(T.III??(ente?36.40:'')):(T.gIII??'')))}"></div>
+   ${tar==='giornate'?`<div><label class="f" for="pM">I livello mezza giornata (€)</label><input id="pM" inputmode="decimal" value="${esc(val('mI',T.mI??''))}"></div>`:''}
+   <div><label class="f" for="pRel">Relazione</label><select id="pRel"><option value="perc"${(R.modo||val('relModo',ente?'perc':'corpo'))==='perc'?' selected':''}>20% delle ore o giornate × III livello</option><option value="corpo"${(R.modo||val('relModo',ente?'perc':'corpo'))==='corpo'?' selected':''}>a corpo</option></select></div>
+   <div><label class="f" for="pRelI">Relazione a corpo (€)</label><input id="pRelI" inputmode="decimal" value="${esc(val('relImporto',R.importo??''))}"></div>
+  </div><p class="mut" style="font-size:12px">Prendi le tariffe dal preventivo accettato. Per gli enti a ore valgono le ANA × 1,30 (73,85 e 36,40 €/ora).</p></div>
+  <div class="card"><h3 style="margin-top:0">Dati per la fattura (da questa scheda)</h3>
+   <table class="aqt"><tr><td>Committente</td><td>${esc(c.committente||'—')}${c.ufficio?' – '+esc(c.ufficio):''}</td></tr>
+   <tr><td>Importo affidato</td><td>${c.importo?esc(c.importo)+' €':'—'}</td></tr><tr><td>Determina / incarico</td><td>${esc(a.determina||'—')}${a.dataDet?' del '+fd(a.dataDet):''}</td></tr>
+   <tr><td>CIG · CUP</td><td>${esc(a.cig||'—')} · ${esc(a.cup||'—')}</td></tr><tr><td>Referente</td><td>${esc(c.referente||'—')}</td></tr>
+   <tr><td>Scissione dei pagamenti</td><td>${ente?'sì (ente pubblico)':'no'}</td></tr></table>
+   <p class="mut" style="font-size:12px">Codice univoco, indirizzo e impegno restano da completare in Presenze (Impostazioni → cantiere), oppure dal PDF della determina.</p></div>
+  <div class="row"><button id="pSend" class="pr">${ex?'Aggiorna in Presenze':'Crea in Presenze'}</button>${c.presInviato?`<span class="mut">Ultimo invio: ${fd(c.presInviato.slice(0,10))}</span>`:''}</div>`;
+  const keep=()=>{c.pres={nome:$('#pNome').value.trim(),tariffazione:$('#pTar').value,I:$('#pI').value.trim(),III:$('#pIII').value.trim(),mI:$('#pM')?.value.trim()||'',relModo:$('#pRel').value,relImporto:$('#pRelI').value.trim()};c.upd=Date.now();save()};
+  tb.querySelectorAll('input,select').forEach(el=>{if(el.id!=='pLink')el.onchange=()=>{keep();if(el.id==='pTar')tPres(c)}});
+  $('#pLink').onchange=()=>{c.presenzeId=$('#pLink').value||'';c.upd=Date.now();save();tPres(c)};
+  tb.querySelectorAll('.pLinkS').forEach(b=>b.onclick=()=>{c.presenzeId=b.dataset.id;c.upd=Date.now();save();tPres(c)});
+  $('#pSend').onclick=async()=>{keep();const b=$('#pSend');b.disabled=true;b.textContent='Invio…';
+    try{const d2=await pLoad(true),cf=JSON.parse(JSON.stringify(pCfg(d2)));cf.cantieri=cf.cantieri||[];
+      let k=cf.cantieri.find(x=>x.id===c.presenzeId);const nuovo=!k;
+      if(!k){let id=slugP(c.pres.nome);while(cf.cantieri.some(x=>x.id===id))id+='-2';k={id,statiniPrecedenti:{},tariffeVoci:{}};cf.cantieri.push(k)}
+      const n=v=>{v=String(v??'').trim();if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');const x=parseFloat(v);return isFinite(x)?x:0};
+      k.nome=c.pres.nome||nomeC(c);k.committente=c.committente||k.committente||'';k.localita=c.localita||k.localita||'';k.responsabile=k.responsabile||'Fadini';
+      k.tariffazione=c.pres.tariffazione;k.tariffe=k.tariffe||{};
+      if(c.pres.tariffazione==='ore'){if(c.pres.I)k.tariffe.I=n(c.pres.I);if(c.pres.III)k.tariffe.III=n(c.pres.III)}
+      else{if(c.pres.I)k.tariffe.gI=n(c.pres.I);if(c.pres.III)k.tariffe.gIII=n(c.pres.III);if(c.pres.mI)k.tariffe.mI=n(c.pres.mI)}
+      k.relazione={...(k.relazione||{}),modo:c.pres.relModo,perc:(k.relazione&&k.relazione.perc)||20,importo:c.pres.relModo==='corpo'?n(c.pres.relImporto):((k.relazione&&k.relazione.importo)||0),tariffa:(k.relazione&&k.relazione.tariffa)||0};
+      const f=k.fattura=k.fattura||{};const at=parseAtto(c.cig);
+      const set=(key,v)=>{if(v&&!f[key])f[key]=v};
+      set('ente',c.committente);set('ufficio',c.ufficio);set('cig',at.cig);set('cup',at.cup);set('determina',at.determina);set('dataDet',at.dataDet);
+      set('rup',(c.referente||'').replace(/^RUP\s*/i,''));set('email',c.email);if(c.importo&&!f.importo)f.importo=eurN(c.importo);
+      if(f.split===undefined)f.split=ENTE_P.test(c.committente||'');
+      if(c.cartella)k.cartella=k.cartella||c.cartella;k.chiuso=['consegnato','non affidato'].includes(stOf(c));
+      const j=await pCall('push',{ops:[{path:'config/principale',data:cf}]});if(j.refused&&j.refused.length)throw new Error('archivio rifiutato');
+      c.presenzeId=k.id;c.presInviato=new Date().toISOString();c.upd=Date.now();save();PRES.docs=null;
+      toast(nuovo?'Creato in Presenze: lo trovi nella tendina dei cantieri (sul telefono, al prossimo aggiornamento)':'Aggiornato in Presenze');tPres(c)}
+    catch(e){toast('Non riesco a scrivere in Presenze: '+e.message);b.disabled=false;b.textContent='Riprova'}}}
+
+/* ---------- pagina «Da fare» ---------- */
+const giorniDa=s=>s?Math.floor((new Date(oggi())-new Date(s))/864e5):null;
+async function daFare(){const M=$('#main'),A=D.cantieri,attivi=A.filter(c=>!['consegnato','non affidato'].includes(stOf(c)));
+  const riga=(c,txt,cls='')=>`<div class="it" data-go="${c.id}" style="border-left:5px solid ${STCOL[stOf(c)]};cursor:pointer"><b>${esc(nomeC(c))}</b><span class="mut">${esc(c.committente||'')}</span><span class="${cls}">${txt}</span></div>`;
+  const rel=A.filter(c=>stOf(c)==='chiuso – relazione da fare'||scad(c)).sort((a,b)=>(a.dScad||'9999').localeCompare(b.dScad||'9999'));
+  const prev=A.filter(c=>stOf(c)==='preventivo'&&c.dPrev&&!c.dAff&&giorniDa(c.dPrev)>=30).sort((a,b)=>a.dPrev.localeCompare(b.dPrev));
+  const fatt=[];for(const c of A)for(const f of c.fatture||[])if(!f.pagata&&f.data&&giorniDa(f.data)>=30)fatt.push([c,f]);
+  fatt.sort((a,b)=>a[1].data.localeCompare(b[1].data));
+  const aq=(D.accordi||[]).map(a=>{const cs=A.filter(c=>c.aq===a.id),tot=cs.reduce((t,c)=>t+eurN(c.importo),0),max=eurN(a.importo),gg=a.al?-giorniDa(a.al):null;return {a,tot,max,gg}})
+    .filter(x=>(x.gg!==null&&x.gg<=120)||(x.max&&x.max-x.tot<x.max*0.1));
+  const sez=(t,n,body,vuoto)=>`<div class="card"><h3 style="margin-top:0">${t} ${n?`<span class="tag">${n}</span>`:''}</h3>${n?body:`<p class="mut" style="margin:0">${vuoto}</p>`}</div>`;
+  M.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Da fare · ${dLunga(oggi())}</h2><div class="row"><button id="bIcs">Scadenze nel Calendario (.ics)</button></div></div>
+  ${sez('Relazioni da consegnare',rel.length,rel.map(c=>riga(c,c.dScad?(scad(c)==='late'?`scaduta il ${fd(c.dScad)}`:`scade il ${fd(c.dScad)}`):'nessuna scadenza indicata',scad(c)==='late'?'no':scad(c)==='soon'?'wa':'mut')).join(''),'Nessuna relazione in attesa.')}
+  ${sez('Preventivi da sollecitare',prev.length,prev.map(c=>riga(c,`inviato il ${fd(c.dPrev)}, ${giorniDa(c.dPrev)} giorni fa, nessuna risposta`,'wa')).join(''),'Nessun preventivo senza risposta da più di 30 giorni (conta quelli con la data di invio).')}
+  ${sez('Fatture non ancora incassate',fatt.length,fatt.map(([c,f])=>riga(c,`fattura n. ${esc(f.numero||'?')} del ${fd(f.data)} · ${f.importo?eurF(eurN(f.importo)):'importo da inserire'} · ${giorniDa(f.data)} giorni`,giorniDa(f.data)>60?'no':'wa')).join('')+`<p class="mut" style="font-size:12px;margin-bottom:0">Quando arriva il pagamento, scrivi la data in «Pagata il» (scheda Dati → Fatturazione).</p>`,'Nessuna fattura emessa da più di 30 giorni in attesa di pagamento.')}
+  ${sez('Accordi quadro da tenere d\'occhio',aq.length,aq.map(x=>`<div class="it"><b>${esc(x.a.nome)}</b><span class="mut">${esc(x.a.committente||'')}</span><span class="${x.gg!==null&&x.gg<0?'no':'wa'}">${x.gg!==null?(x.gg<0?`scaduto il ${fd(x.a.al)}`:`scade il ${fd(x.a.al)} (tra ${x.gg} giorni)`):''}${x.max?` · residuo ${eurF(x.max-x.tot)} su ${eurF(x.max)}`:''}</span></div>`).join(''),'Nessun accordo in scadenza o vicino al tetto di spesa.')}
+  <div class="card" id="pBox"><h3 style="margin-top:0">Giornate da fatturare (Presenze)</h3><p class="mut" style="margin:0">Leggo Presenze…</p></div>
+  <p class="mut" style="text-align:center">${A.length} cantieri in archivio · ${attivi.length} aperti</p>`;
+  M.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{cur=el.dataset.go;tab='dati';renderAll()});
+  $('#bIcs').onclick=scaricaIcs;
+  const box=$('#pBox');
+  if(!pcGet().token){box.innerHTML=`<h3 style="margin-top:0">Giornate da fatturare (Presenze)</h3><p class="mut">Per vedere qui le giornate non ancora fatturate collega Presenze.</p><button id="pCon">Collega Presenze</button>`;$('#pCon').onclick=async()=>{if(await pLogin())daFare()};return}
+  try{const docs=await pLoad(),cfg=pCfg(docs),rows=[];
+    for(const k of cfg.cantieri||[]){if(k.chiuso)continue;const ap=pGiornate(docs,k.id).filter(e=>!e.contabilizzato);if(!ap.length)continue;
+      const c=A.find(x=>x.presenzeId===k.id);const d0=ap.map(e=>e.data).sort()[0];rows.push({k,c,n:ap.length,d0})}
+    rows.sort((a,b)=>a.d0.localeCompare(b.d0));
+    const noLink=attivi.filter(c=>c.chi==='FADINI'&&['affidato','in corso'].includes(stOf(c))&&!c.presenzeId);
+    if(!$('#pBox'))return;
+    $('#pBox').innerHTML=`<h3 style="margin-top:0">Giornate da fatturare (Presenze) ${rows.length?`<span class="tag">${rows.length}</span>`:''}</h3>
+      ${rows.length?rows.map(r=>`<div class="it"${r.c?` data-go="${r.c.id}" style="cursor:pointer"`:''}><b>${esc(r.k.nome)}</b><span class="mut">${esc(r.k.committente||'')}</span><span class="${giorniDa(r.d0)>45?'no':'wa'}">${r.n} giornat${r.n===1?'a':'e'} non fatturat${r.n===1?'a':'e'} dal ${fd(r.d0)}</span></div>`).join(''):'<p class="mut">Tutte le giornate risultano fatturate.</p>'}
+      ${noLink.length?`<p class="mut" style="font-size:12px;margin-bottom:0">Cantieri affidati o in corso non ancora collegati a Presenze: ${noLink.map(c=>`<a href="#" data-go="${c.id}">${esc(nomeC(c))}</a>`).join(', ')} (scheda Presenze).</p>`:''}`;
+    $('#pBox').querySelectorAll('[data-go]').forEach(el=>el.onclick=e=>{e.preventDefault();cur=el.dataset.go;tab=el.tagName==='A'?'pres':'dati';renderAll()})}
+  catch(e){if($('#pBox'))$('#pBox').innerHTML=`<h3 style="margin-top:0">Giornate da fatturare (Presenze)</h3><p class="mut">Presenze non risponde: ${esc(e.message)}</p>`}}
+function scaricaIcs(){const ev=[],st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  const add=(d,t,desc,uid)=>{if(!d)return;const x=d.replace(/-/g,''),n=new Date(d);n.setDate(n.getDate()+1);
+    ev.push(['BEGIN:VEVENT','UID:'+uid+'@akanthos-cantieri','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+x,'DTEND;VALUE=DATE:'+n.toISOString().slice(0,10).replace(/-/g,''),'SUMMARY:'+t.replace(/[,;]/g,' '),'DESCRIPTION:'+desc.replace(/[,;\n]/g,' '),'BEGIN:VALARM','TRIGGER:-P3D','ACTION:DISPLAY','DESCRIPTION:'+t.replace(/[,;]/g,' '),'END:VALARM','END:VEVENT'].join('\r\n'))};
+  for(const c of D.cantieri){if(scad(c)||(c.dScad&&stOf(c)==='chiuso – relazione da fare'))add(c.dScad,'Relazione: '+nomeC(c),c.committente||'','rel-'+c.id);
+    if(stOf(c)==='preventivo'&&c.dPrev&&!c.dAff){const d=new Date(c.dPrev);d.setDate(d.getDate()+30);add(d.toISOString().slice(0,10),'Sollecito preventivo: '+nomeC(c),c.committente||'','prev-'+c.id)}}
+  for(const a of D.accordi||[])add(a.al,'Scadenza accordo quadro: '+a.nome,a.committente||'','aq-'+a.id);
+  const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Akanthos//Cantieri//IT','X-WR-CALNAME:Scadenze Akanthos',...ev,'END:VCALENDAR'].join('\r\n');
+  const u=URL.createObjectURL(new Blob([txt],{type:'text/calendar'})),l=document.createElement('a');l.href=u;l.download='Scadenze Akanthos.ics';l.click();setTimeout(()=>URL.revokeObjectURL(u),2000);
+  toast(ev.length+' scadenze nel file: aprilo per aggiungerle al Calendario (sul PC o mandalo all\'iPhone)')}
 
 /* ---------- scheda ---------- */
 function renderAll(){connBar();renderList();renderMain()}
 function renderMain(){const c=C();
   if(!root){$('#main').innerHTML=`<div class="empty"><div><h2>Collega la cartella AKANTHOS</h2><p>Scegli una volta la cartella <b>AKANTHOS</b> sul disco esterno (E:). L'elenco dei cantieri viene salvato lì, nel file «${DBFILE}», e va sul NAS con il resto.</p><p class="mut">Se la lettera del disco cambia non importa: l'app ricorda la cartella, ti chiede solo il permesso.</p><button class="pr" id="go1">Collega cartella AKANTHOS</button></div></div>`;$('#go1').onclick=pickRoot;return}
-  if(!c){const late=D.cantieri.filter(x=>scad(x)==='late').length,soon=D.cantieri.filter(x=>scad(x)==='soon').length;
-    $('#main').innerHTML=`<div class="empty"><div><h2>${D.cantieri.length} cantieri in archivio</h2><p>${late?`<b class="no">${late} relazioni scadute</b> · `:''}${soon?`<b class="wa">${soon} in scadenza nei prossimi 30 giorni</b> · `:''}scegli un cantiere dall'elenco, creane uno nuovo o importa quelli che hai già nelle cartelle.</p>
-    <div class="row" style="justify-content:center">${LINKS.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener"><button>${t}</button></a>`).join('')}</div></div></div>`;return}
-  const tabs=c.chi==='FADINI'?[['dati','Dati'],['prev','Preventivo'],['posta','Posta'],['cart','Cartelle'],['cons','Consegna Soprintendenza'],['nas','Copia su NAS']]:c.chi==='di altri'?[['dati','Dati'],['prev','Preventivo'],['pass','Dati per '+(c.socio||'il socio')]]:[['dati','Dati'],['prev','Preventivo'],['posta','Posta'],['cart','Cartelle']];
+  if(!c){daFare();return}
+  const tabs=c.chi==='FADINI'?[['dati','Dati'],['prev','Preventivo'],['pres','Presenze'],['posta','Posta'],['cart','Cartelle'],['cons','Consegna Soprintendenza'],['nas','Copia su NAS']]:c.chi==='di altri'?[['dati','Dati'],['prev','Preventivo'],['pass','Dati per '+(c.socio||'il socio')]]:[['dati','Dati'],['prev','Preventivo'],['posta','Posta'],['cart','Cartelle']];
   if(!tabs.some(t=>t[0]===tab))tab='dati';
   $('#main').innerHTML=`<div class="row" style="justify-content:space-between"><div><h2>${esc(nomeC(c))}</h2><div class="mut">${[c.committente,c.tipo,c.anno].filter(Boolean).map(esc).join(' · ')}</div></div>
   <div class="row"><span class="tag${c.chi==='FADINI'?' F':''}" style="font-size:13px;padding:3px 12px">${esc(c.chi==='di altri'&&c.socio?'di altri – '+c.socio:etich(c))}</span></div></div>
   <div class="tabs">${tabs.map(([k,t])=>`<button data-t="${k}" class="${tab===k?'on':''}">${esc(t)}</button>`).join('')}</div><div id="tb"></div>`;
   $('#main').querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderMain()});
-  ({dati:tDati,prev:tPrev,posta:tPosta,cart:tCart,cons:tCons,pass:tPass,nas:tNas})[tab](c)}
+  ({dati:tDati,prev:tPrev,pres:tPres,posta:tPosta,cart:tCart,cons:tCons,pass:tPass,nas:tNas})[tab](c)}
 
 const F=(k,l,v,ty='text',extra='')=>`<div><label class="f" for="x_${k}">${l}</label><input id="x_${k}" data-k="${k}" type="${ty}" value="${esc(v||'')}" ${extra}></div>`;
 const S=(k,l,v,opts,free)=>free?`<div><label class="f" for="x_${k}">${l}</label><input id="x_${k}" data-k="${k}" list="dl_${k}" value="${esc(v||'')}"><datalist id="dl_${k}">${opts.map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>`
@@ -319,12 +450,12 @@ async function leggiFatture(c){const h=await tryDir(root,pathOf(c));if(!h){toast
   toast(nuove?`${nuove} fattur${nuove===1?'a':'e'} aggiunt${nuove===1?'a':'e'}: inserisci gli importi`:'Nessuna fattura nuova nella cartella FATTURE');tDati(c)}
 function fattBox(c){const L=c.fatture||[],tot=fattTot(c),aff=eurN(c.importo);
   return `<div class="card"><h3 style="margin-top:0">Fatturazione</h3>
-   ${L.length?`<table class="aqt"><tr><th>N.</th><th>Data</th><th>Periodo / statini</th><th style="text-align:right">Importo (€, IVA escl.)</th><th></th></tr>
+   ${L.length?`<table class="aqt"><tr><th>N.</th><th>Data</th><th>Periodo / statini</th><th style="text-align:right">Importo (€, IVA escl.)</th><th>Pagata il</th><th></th></tr>
    ${L.map((f,i)=>`<tr><td><input data-fa="${i}" data-fk="numero" value="${esc(f.numero||'')}" style="width:70px"></td><td><input type="date" data-fa="${i}" data-fk="data" value="${esc(f.data||'')}"></td>
     <td><input data-fa="${i}" data-fk="periodo" value="${esc(f.periodo||'')}" placeholder="es. statini 1-5/2026" style="width:100%">${f.file?`<div class="mut" style="font-size:11px">${esc(f.file)}</div>`:''}</td>
-    <td style="text-align:right"><input data-fa="${i}" data-fk="importo" value="${esc(f.importo||'')}" style="width:110px;text-align:right"></td><td><button data-fx="${i}" title="Togli">✕</button></td></tr>`).join('')}
-   <tr><td colspan="3"><b>Totale fatturato</b></td><td style="text-align:right"><b>${eurF(tot)}</b></td><td></td></tr>
-   ${aff?`<tr><td colspan="3">Importo affidato ${esc(c.importo)} € · <b>residuo da fatturare</b></td><td style="text-align:right"><b class="${aff-tot<0?'no':''}">${eurF(aff-tot)}</b></td><td></td></tr>`:''}</table>`
+    <td style="text-align:right"><input data-fa="${i}" data-fk="importo" value="${esc(f.importo||'')}" style="width:110px;text-align:right"></td><td><input type="date" data-fa="${i}" data-fk="pagata" value="${esc(f.pagata||'')}" title="Data dell'incasso: lascia vuoto finché non è pagata"></td><td><button data-fx="${i}" title="Togli">✕</button></td></tr>`).join('')}
+   <tr><td colspan="3"><b>Totale fatturato</b></td><td style="text-align:right"><b>${eurF(tot)}</b></td><td class="mut" style="font-size:12px">${L.filter(f=>!f.pagata).length?'da incassare: '+eurF(L.filter(f=>!f.pagata).reduce((t,f)=>t+eurN(f.importo),0)):'tutto incassato'}</td><td></td></tr>
+   ${aff?`<tr><td colspan="3">Importo affidato ${esc(c.importo)} € · <b>residuo da fatturare</b></td><td style="text-align:right"><b class="${aff-tot<0?'no':''}">${eurF(aff-tot)}</b></td><td></td><td></td></tr>`:''}</table>`
    :`<p class="mut">Nessuna fattura registrata.${aff?' Importo affidato: '+esc(c.importo)+' €.':''}</p>`}
    <div class="row" style="margin-top:8px"><button id="xFl">Leggi la cartella FATTURE</button><button id="xFa">+ Fattura a mano</button></div>
    <p class="mut" style="margin-bottom:0">Salva i PDF delle fatture di WEBDESK nella sottocartella FATTURE del cantiere: numero e data si leggono dal nome del file, l'importo lo inserisci tu.</p></div>`}
