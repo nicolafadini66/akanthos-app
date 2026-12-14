@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 14 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 15 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
@@ -409,6 +409,30 @@ async function tacBox(attivi){const box=$('#tBox');if(!box)return;
    ${noLink.length?`<p class="mut" style="font-size:12px;margin-bottom:0">Cantieri tuoi affidati o in corso senza Taccuino collegato: ${noLink.map(c=>`<a href="#" data-go="${c.id}">${esc(nomeC(c))}</a>`).join(', ')} (scheda Taccuino; se non ci vai tu, segnalo lì).</p>`:''}`;
   box.querySelectorAll('[data-go]').forEach(el=>el.onclick=e=>{e.preventDefault();cur=el.dataset.go;tab='tac';renderAll()})}
 
+/* ---------- copia di sicurezza degli archivi Google (Presenze e Taccuini) ---------- */
+const BK_DIR='BACKUP ARCHIVI';
+const BK_APPS=[['presenze','Presenze cantiere'],['scavo','Taccuino di scavo'],['sondaggi','Taccuino sondaggi']];
+async function bkUltima(){try{const d=await dirAt(root,BK_DIR);let last='';for await(const [n] of d.entries()){const m=/^(\d{4}-\d{2}-\d{2})/.exec(n);if(m&&m[1]>last)last=m[1]}return last}catch{return ''}}
+async function salvaArchivi(){if(!root)return toast('Collega prima la cartella AKANTHOS');
+  const b=$('#bBk');if(b){b.disabled=true;b.textContent='Salvo…'}
+  const oggiS=oggi(),ok=[],ko=[];let dir;
+  try{dir=await dirAt(root,BK_DIR,true)}catch(e){toast('Non riesco a creare la cartella '+BK_DIR);if(b){b.disabled=false;b.textContent='Salva copia degli archivi'}return}
+  for(const [k,nome] of BK_APPS){
+    try{if(b)b.textContent='Salvo '+nome+'…';
+      const j=k==='presenze'?await pCall('pull',{since:0}):await tCall(k,'pull',{since:0});
+      const docs=(j.docs||[]).filter(d=>!d.deleted&&d.data);
+      if(!docs.length)throw new Error('archivio vuoto: non sovrascrivo niente');
+      const out={app:nome,archivio:k==='presenze'?(pcGet().url||PRES_URL):TAC[k].url,salvato:new Date().toISOString(),documenti:docs.length,docs:docs.map(d=>({path:d.path,data:d.data}))};
+      const txt=JSON.stringify(out,null,1);await writeFile(dir,`${oggiS} ${nome}.json`,txt);let sulNas='';
+      if(nas){try{const nd=await dirAt(nas,BK_DIR,true);let fn=`${oggiS} ${nome}.json`;try{await nd.getFileHandle(fn);const t=new Date();fn=`${oggiS} ${String(t.getHours()).padStart(2,'0')}${String(t.getMinutes()).padStart(2,'0')} ${nome}.json`}catch{}
+        await writeFile(nd,fn,txt);sulNas=' · anche sul NAS'}catch(e){sulNas=' · sul NAS non riuscito'}}
+      ok.push(`${nome} (${docs.length} documenti)${sulNas}`)}
+    catch(e){ko.push(`${nome}: ${e.message}`)}}
+  if(b){b.disabled=false;b.textContent='Salva copia degli archivi'}
+  await ask2('Copia degli archivi',`${ok.length?`<p>Salvati in <b>AKANTHOS\\${BK_DIR}</b>, con la data di oggi nel nome:</p><ul>${ok.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+   ${ko.length?`<p class="no">Non salvati:</p><ul>${ko.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+   <p class="mut" style="font-size:12px">Sono salvati i dati: schede, giornate, statini, impostazioni. Le foto restano sul Drive.${nas?' Sul NAS la copia di oggi non sovrascrive mai quella già presente: se c\'è, ne aggiunge una con l\'ora nel nome.':' Il NAS non è collegato: le copie sono solo su E:. Collega il NAS (in alto) e rifai la copia per averle anche lì.'}</p>`);
+  if(!C())daFare()}
 /* ---------- pagina «Da fare» ---------- */
 const giorniDa=s=>s?Math.floor((new Date(oggi())-new Date(s))/864e5):null;
 async function daFare(){const M=$('#main'),A=D.cantieri,attivi=A.filter(c=>!['consegnato','non affidato'].includes(stOf(c)));
@@ -420,7 +444,7 @@ async function daFare(){const M=$('#main'),A=D.cantieri,attivi=A.filter(c=>!['co
   const aq=(D.accordi||[]).map(a=>{const cs=A.filter(c=>c.aq===a.id),tot=cs.reduce((t,c)=>t+eurN(c.importo),0),max=eurN(a.importo),gg=a.al?-giorniDa(a.al):null;return {a,tot,max,gg}})
     .filter(x=>(x.gg!==null&&x.gg<=120)||(x.max&&x.max-x.tot<x.max*0.1));
   const sez=(t,n,body,vuoto)=>`<div class="card"><h3 style="margin-top:0">${t} ${n?`<span class="tag">${n}</span>`:''}</h3>${n?body:`<p class="mut" style="margin:0">${vuoto}</p>`}</div>`;
-  M.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Da fare · ${dLunga(oggi())}</h2><div class="row"><button id="bIcs">Scadenze nel Calendario (.ics)</button></div></div>
+  M.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Da fare · ${dLunga(oggi())}</h2><div class="row"><button id="bBk">Salva copia degli archivi</button><button id="bIcs">Scadenze nel Calendario (.ics)</button></div></div>
   ${sez('Relazioni da consegnare',rel.length,rel.map(c=>riga(c,c.dScad?(scad(c)==='late'?`scaduta il ${fd(c.dScad)}`:`scade il ${fd(c.dScad)}`):'nessuna scadenza indicata',scad(c)==='late'?'no':scad(c)==='soon'?'wa':'mut')).join(''),'Nessuna relazione in attesa.')}
   ${sez('Preventivi da sollecitare',prev.length,prev.map(c=>riga(c,`inviato il ${fd(c.dPrev)}, ${giorniDa(c.dPrev)} giorni fa, nessuna risposta`,'wa')).join(''),'Nessun preventivo senza risposta da più di 30 giorni (conta quelli con la data di invio).')}
   ${sez('Fatture non ancora incassate',fatt.length,fatt.map(([c,f])=>riga(c,`fattura n. ${esc(f.numero||'?')} del ${fd(f.data)} · ${f.importo?eurF(eurN(f.importo)):'importo da inserire'} · ${giorniDa(f.data)} giorni`,giorniDa(f.data)>60?'no':'wa')).join('')+`<p class="mut" style="font-size:12px;margin-bottom:0">Quando arriva il pagamento, scrivi la data in «Pagata il» (scheda Dati → Fatturazione).</p>`,'Nessuna fattura emessa da più di 30 giorni in attesa di pagamento.')}
@@ -430,6 +454,9 @@ async function daFare(){const M=$('#main'),A=D.cantieri,attivi=A.filter(c=>!['co
   <p class="mut" style="text-align:center">${A.length} cantieri in archivio · ${attivi.length} aperti</p>`;
   M.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{cur=el.dataset.go;tab='dati';renderAll()});
   $('#bIcs').onclick=scaricaIcs;
+  $('#bBk').onclick=salvaArchivi;
+  bkUltima().then(u=>{const g=u?giorniDa(u):null;if(g!==null&&g<7||!$('#main'))return;
+    $('#main').querySelector('h2').parentElement.insertAdjacentHTML('afterend',`<div class="card" style="border-left:5px solid #c0392b;margin-top:10px"><p style="margin:0">${u?`L'ultima copia degli archivi di Presenze e dei Taccuini è del <b>${fd(u)}</b>, ${g} giorni fa.`:'Non hai ancora salvato una copia degli archivi di Presenze e dei Taccuini.'} <button id="bBk2" class="pr">Salvala adesso</button></p></div>`);$('#bBk2').onclick=salvaArchivi});
   tacBox(attivi);
   const box=$('#pBox');
   if(!pcGet().token){box.innerHTML=`<h3 style="margin-top:0">Giornate da fatturare (Presenze)</h3><p class="mut">Per vedere qui le giornate non ancora fatturate collega Presenze.</p><button id="pCon">Collega Presenze</button>`;$('#pCon').onclick=async()=>{if(await pLogin())daFare()};return}
