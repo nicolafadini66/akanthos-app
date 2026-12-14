@@ -51,6 +51,7 @@ details.grp>summary{list-style:none;cursor:pointer;color:#fff;font-weight:700;fo
 details.grp>summary::-webkit-details-marker{display:none}
 details.grp>summary::before{content:'▾';margin-right:8px}details.grp:not([open])>summary::before{content:'▸'}
 details.grp>summary span{background:rgba(255,255,255,.25);border-radius:9px;padding:0 8px;margin-left:auto}
+.fold{padding:6px 2px;border-bottom:1px solid var(--ln)}.fold summary{cursor:pointer}.fold table{margin:6px 0 4px}tr.nuovo td{background:#f3faf5}
 .tag.aq{background:#efe7f7;border-color:#b9a1e6;color:#4b2f7a}
 table.aqt{width:100%;border-collapse:collapse;font-size:13px}table.aqt th{text-align:left;font-weight:600;color:var(--mut);border-bottom:1px solid var(--ln);padding:4px 6px}
 table.aqt td{padding:5px 6px;border-bottom:1px solid var(--ln)}table.aqt tr[data-ca]{cursor:pointer}table.aqt tr[data-ca]:hover{background:var(--soft)}table.aqt tr.on{background:#f3e4de}
@@ -80,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 8 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 9 · © 2026 Nicola Fadini</span>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
   <button id="bRub">Rubrica</button>
@@ -133,7 +134,7 @@ const STV5={'da iniziare':'affidato','incerto':'preventivo','finito':'consegnato
 const stOf=c=>STATI.includes(c.stato)?c.stato:(STV5[c.stato]||'preventivo');
 const stTag=c=>{const v=stOf(c);return `<span class="tag st" style="background:${STCOL[v]};border-color:${STCOL[v]}">${v}</span>`};
 const TIPI=['controllo in corso d\'opera','sondaggi preventivi','scavo archeologico','lettura carotaggi','rilievo','altro'];
-const SUB_F=['OFFERTA E CONTRATTO','STATINI','DA ICLOUD','FOTO','VOLI E ORTOFOTO','SCHEDE US','SEZIONI','PLANIMETRIE','REPORT','MATRIX','ELENCHI','DATI','STESURA RELAZIONE'];
+const SUB_F=['OFFERTA E CONTRATTO','STATINI','FATTURE','DA ICLOUD','FOTO','VOLI E ORTOFOTO','SCHEDE US','SEZIONI','PLANIMETRIE','REPORT','MATRIX','ELENCHI','DATI','STESURA RELAZIONE'];
 const SUB_A=['OFFERTA E CONTRATTO','DOCUMENTI DI PROGETTO','CORRISPONDENZA'];
 const SUB_P=SUB_A;
 const MOD_DIR='DOCUMENTI GARE';
@@ -295,13 +296,38 @@ function aqBox(c){const opts=(D.accordi||[]).map(a=>`<option value="${a.id}" ${a
   const a=aqOf(c);let det='';
   if(a){const cs=contrattiOf(a),tot=cs.reduce((t,x)=>t+eurN(x.importo),0),max=eurN(a.importo);
     det=`<div class="mut" style="margin:8px 0">${[a.committente,a.cig?'CIG '+a.cig:'',a.det,a.al?'valido fino al '+fd(a.al):''].filter(Boolean).map(esc).join(' · ')}</div>
-     <table class="aqt"><tr><th>N.</th><th>Cantiere</th><th>Anno</th><th>Stato</th><th style="text-align:right">Importo</th></tr>
-     ${cs.map(x=>`<tr data-ca="${x.id}" class="${x.id===c.id?'on':''}"><td>${esc(x.caN||'–')}</td><td>${esc(nomeC(x))}</td><td>${esc(x.anno||'')}</td><td><span class="tag st" style="background:${STCOL[stOf(x)]};border-color:${STCOL[stOf(x)]}">${esc(stOf(x))}</span></td><td style="text-align:right">${x.importo?eurF(eurN(x.importo)):'–'}</td></tr>`).join('')}
-     <tr><td></td><td colspan="3"><b>Totale contratti</b>${max?' · residuo sull\'accordo':''}</td><td style="text-align:right"><b>${eurF(tot)}</b>${max?`<br><span class="${max-tot<0?'no':'mut'}">${eurF(max-tot)}</span>`:''}</td></tr></table>`}
+     <table class="aqt"><tr><th>N.</th><th>Cantiere</th><th>Anno</th><th>Stato</th><th style="text-align:right">Importo</th><th style="text-align:right">Fatturato</th></tr>
+     ${cs.map(x=>`<tr data-ca="${x.id}" class="${x.id===c.id?'on':''}"><td>${esc(x.caN||'–')}</td><td>${esc(nomeC(x))}</td><td>${esc(x.anno||'')}</td><td><span class="tag st" style="background:${STCOL[stOf(x)]};border-color:${STCOL[stOf(x)]}">${esc(stOf(x))}</span></td><td style="text-align:right">${x.importo?eurF(eurN(x.importo)):'–'}</td><td style="text-align:right">${fattTot(x)?eurF(fattTot(x)):'–'}</td></tr>`).join('')}
+     <tr><td></td><td colspan="3"><b>Totale contratti</b>${max?' · residuo sull\'accordo':''}</td><td style="text-align:right"><b>${eurF(tot)}</b>${max?`<br><span class="${max-tot<0?'no':'mut'}">${eurF(max-tot)}</span>`:''}</td><td style="text-align:right"><b>${eurF(cs.reduce((t,x)=>t+fattTot(x),0))}</b></td></tr></table>`}
   return `<div class="card"><h3 style="margin-top:0">Accordo quadro</h3><div class="grid">
     <div><label class="f" for="xAq">Fa parte di</label><select id="xAq"><option value="">— nessuno —</option>${opts}<option value="__new">+ Nuovo accordo quadro…</option></select></div>
     ${c.aq?F('caN','Contratto applicativo n.',c.caN):''}</div>${det}
     ${a?`<div class="row" style="margin-top:10px"><button id="xCa" class="pr">+ Nuovo contratto applicativo</button><button id="xAqE">Modifica accordo</button></div>`:''}</div>`}
+
+/* ---------- fatturazione ---------- */
+const fattTot=c=>(c.fatture||[]).reduce((t,f)=>t+eurN(f.importo),0);
+const RX_F=/fattur\w*\s*[-–_ ]*\s*n[°r.]?\s*\.?\s*(\d+[\w\/-]*?)\s*(?:del|-|_)\s*(\d{1,2})[_\-\/.](\d{1,2})[_\-\/.](\d{2,4})/i;
+async function leggiFatture(c){const h=await tryDir(root,pathOf(c));if(!h){toast('La cartella del cantiere non c\'è ancora');return}
+  const d=await tryDir(h,'FATTURE');if(!d){toast('Nella cartella del cantiere non c\'è la sottocartella FATTURE: creala dalla scheda «Cartelle»');return}
+  const files=[];async function giro(x,rel){for await(const [n,e] of x.entries()){if(e.kind==='directory')await giro(e,rel+n+'\\');else if(/\.(pdf|xml|p7m)$/i.test(n)&&!/^(desktop\.ini|thumbs\.db)$/i.test(n))files.push(rel+n)}}
+  await giro(d,'');c.fatture=c.fatture||[];const gia=new Set(c.fatture.map(f=>f.file).filter(Boolean));let nuove=0;
+  for(const f of files.sort()){if(gia.has(f))continue;const nm=f.split('\\').pop();if(/\.xml$/i.test(nm)&&files.some(x=>x.replace(/\.[^.]+$/,'').toLowerCase()===f.replace(/\.[^.]+$/,'').toLowerCase()&&x!==f))continue;
+    const m=RX_F.exec(nm);const y=m?(m[4].length===2?'20'+m[4]:m[4]):'';
+    if(m&&c.fatture.some(x=>x.numero===m[1]&&x.data===`${y}-${m[3].padStart(2,'0')}-${m[2].padStart(2,'0')}`)){continue}
+    c.fatture.push({id:uid(),file:f,numero:m?m[1]:'',data:m?`${y}-${m[3].padStart(2,'0')}-${m[2].padStart(2,'0')}`:'',periodo:'',importo:''});nuove++}
+  c.fatture.sort((a,b)=>(a.data||'').localeCompare(b.data||''));c.upd=Date.now();save();
+  toast(nuove?`${nuove} fattur${nuove===1?'a':'e'} aggiunt${nuove===1?'a':'e'}: inserisci gli importi`:'Nessuna fattura nuova nella cartella FATTURE');tDati(c)}
+function fattBox(c){const L=c.fatture||[],tot=fattTot(c),aff=eurN(c.importo);
+  return `<div class="card"><h3 style="margin-top:0">Fatturazione</h3>
+   ${L.length?`<table class="aqt"><tr><th>N.</th><th>Data</th><th>Periodo / statini</th><th style="text-align:right">Importo (€, IVA escl.)</th><th></th></tr>
+   ${L.map((f,i)=>`<tr><td><input data-fa="${i}" data-fk="numero" value="${esc(f.numero||'')}" style="width:70px"></td><td><input type="date" data-fa="${i}" data-fk="data" value="${esc(f.data||'')}"></td>
+    <td><input data-fa="${i}" data-fk="periodo" value="${esc(f.periodo||'')}" placeholder="es. statini 1-5/2026" style="width:100%">${f.file?`<div class="mut" style="font-size:11px">${esc(f.file)}</div>`:''}</td>
+    <td style="text-align:right"><input data-fa="${i}" data-fk="importo" value="${esc(f.importo||'')}" style="width:110px;text-align:right"></td><td><button data-fx="${i}" title="Togli">✕</button></td></tr>`).join('')}
+   <tr><td colspan="3"><b>Totale fatturato</b></td><td style="text-align:right"><b>${eurF(tot)}</b></td><td></td></tr>
+   ${aff?`<tr><td colspan="3">Importo affidato ${esc(c.importo)} € · <b>residuo da fatturare</b></td><td style="text-align:right"><b class="${aff-tot<0?'no':''}">${eurF(aff-tot)}</b></td><td></td></tr>`:''}</table>`
+   :`<p class="mut">Nessuna fattura registrata.${aff?' Importo affidato: '+esc(c.importo)+' €.':''}</p>`}
+   <div class="row" style="margin-top:8px"><button id="xFl">Leggi la cartella FATTURE</button><button id="xFa">+ Fattura a mano</button></div>
+   <p class="mut" style="margin-bottom:0">Salva i PDF delle fatture di WEBDESK nella sottocartella FATTURE del cantiere: numero e data si leggono dal nome del file, l'importo lo inserisci tu.</p></div>`}
 
 function tDati(c){
   $('#tb').innerHTML=`${fasiBox(c)}<div class="card"><div class="grid">
@@ -314,6 +340,7 @@ function tDati(c){
    ${F('indirizzo','Indirizzo del cantiere',c.indirizzo)}${F('cig','Determina / CIG / ordine',c.cig)}${F('importo','Importo offerto (€)',c.importo)}
   </div></div>
   ${aqBox(c)}
+  ${fattBox(c)}
   <div class="card"><h3 style="margin-top:0">Date</h3><div class="grid">
    ${F('dPrev','Preventivo inviato',c.dPrev,'date')}${F('dAff','Affidamento',c.dAff,'date')}${F('dInizio','Inizio lavori',c.dInizio,'date')}${F('dFine','Fine lavori',c.dFine,'date')}
    ${c.chi==='FADINI'?F('dScad','Scadenza relazione',c.dScad,'date')+F('dCons','Relazione consegnata',c.dCons,'date'):''}
@@ -321,6 +348,10 @@ function tDati(c){
   <div class="card"><label class="f" for="x_note">Note</label><textarea id="x_note" data-k="note" rows="4">${esc(c.note||'')}</textarea></div>
   <div class="row" style="margin-top:14px;justify-content:space-between"><div class="row">${LINKS.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener"><button>${t}</button></a>`).join('')}</div><div class="row"><button id="xFase" class="pr">+ Nuova fase</button><button id="xDel">Elimina dall'elenco</button></div></div>`;
   $('#xFase').onclick=()=>nuovaFase(c);
+  $('#xFl').onclick=()=>leggiFatture(c);
+  $('#xFa').onclick=()=>{c.fatture=c.fatture||[];c.fatture.push({id:uid(),numero:'',data:'',periodo:'',importo:''});save();tDati(c)};
+  $('#tb').querySelectorAll('[data-fa]').forEach(el=>el.onchange=()=>{const f=c.fatture[+el.dataset.fa];f[el.dataset.fk]=el.value.trim();c.upd=Date.now();save();tDati(c)});
+  $('#tb').querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{c.fatture.splice(+b.dataset.fx,1);c.upd=Date.now();save();tDati(c)});
   $('#xAq').onchange=async e=>{let v=e.target.value;if(v==='__new'){const a=await editAccordo(null,c);v=a?a.id:(c.aq||'')}c.aq=v||undefined;if(c.aq&&!c.caN)c.caN=String(Math.max(0,...D.cantieri.filter(x=>x.aq===c.aq&&x!==c).map(x=>+x.caN||0))+1);save();renderAll()};
   if($('#xCa'))$('#xCa').onclick=()=>nuovoContratto(c);
   if($('#xAqE'))$('#xAqE').onclick=async()=>{if(await editAccordo(aqOf(c),c))renderAll()};
@@ -349,10 +380,22 @@ async function tCart(c){await fixBase(c);const sub=c.chi==='FADINI'?SUB_F:c.chi=
   if($('#ul'))$('#ul').onclick=()=>{delete c.cartella;save();tCart(c)};
   if($('#smi'))$('#smi').onclick=()=>smista(c,h,tg);
   if(!h)return;
-  const names=await listDirs(h),all=[...new Set([...sub,...names])];
-  const rows=[];for(const n of all){const d=names.includes(n)?await h.getDirectoryHandle(n):null;const k=d?await count(d):null;rows.push(`<tr><td>${esc(n)}</td><td>${d?(k.f?`<span class="ok">${k.f} file</span> <span class="mut">${mb(k.b)}</span>`:'<span class="mut">vuota</span>'):'<span class="wa">manca</span>'}</td><td class="mut">${sub.includes(n)?'standard':''}</td></tr>`)}
-  let loose=0;for await(const [,e] of h.entries())if(e.kind==='file')loose++;
-  $('#cc').innerHTML=`<table><thead><tr><th>Sottocartella</th><th>File</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>${loose?`<p class="mut">${loose} file sciolti nella cartella principale.</p>`:''}`}
+  const names=await listDirs(h),all=[...new Set([...sub,...names])],GROSSE=/^(FOTO|DA ICLOUD|VOLI E ORTOFOTO)$/i,REC=Date.now()-14*864e5;
+  const blocchi=[];
+  async function files(d,rel,dep,out){for await(const [n,e] of d.entries()){if(e.kind==='file'){if(/^(desktop\.ini|thumbs\.db)$/i.test(n)||n.startsWith('~$')||n.startsWith('.~lock'))continue;try{const f=await e.getFile();out.push({n:rel+n,h:e,s:f.size,t:f.lastModified})}catch{}}else if(dep<3)await files(e,rel+n+'\\',dep+1,out)}return out}
+  const sciolti=[];for await(const [n,e] of h.entries())if(e.kind==='file'&&!/^(desktop\.ini|thumbs\.db)$/i.test(n)){try{const f=await e.getFile();sciolti.push({n,h:e,s:f.size,t:f.lastModified})}catch{}}
+  if(sciolti.length)blocchi.push({nome:'(cartella principale)',L:sciolti});
+  for(const n of all){const d=names.includes(n)?await h.getDirectoryHandle(n):null;
+    if(!d){blocchi.push({nome:n,manca:true});continue}
+    if(GROSSE.test(n)){const k=await count(d);blocchi.push({nome:n,k});continue}
+    blocchi.push({nome:n,L:(await files(d,'',0,[])).sort((a,b)=>b.t-a.t),std:sub.includes(n)})}
+  const APRI=/\.(pdf|jpe?g|png|gif|webp|svg|txt|html?)$/i,fh=[];
+  const riga=f=>{const i=fh.push(f.h)-1;return `<tr class="${f.t>REC?'nuovo':''}"><td>${esc(f.n)}${f.t>REC?' <span class="tag F">nuovo</span>':''}</td><td class="mut">${new Date(f.t).toLocaleDateString('it-IT')}</td><td class="mut" style="text-align:right">${mb(f.s)}</td><td>${APRI.test(f.n)?`<button data-op="${i}">Apri</button>`:`<button data-dl="${i}" title="Scarica una copia da aprire con il suo programma">Copia</button>`}</td></tr>`};
+  $('#cc').innerHTML=blocchi.map(b=>b.manca?`<div class="fold"><b>${esc(b.nome)}</b> <span class="wa">manca</span></div>`:b.k?`<div class="fold"><b>${esc(b.nome)}</b> <span class="mut">${b.k.f} file · ${mb(b.k.b)}</span></div>`:
+    `<details class="fold" ${b.L.some(f=>f.t>REC)?'open':''}><summary><b>${esc(b.nome)}</b> <span class="mut">${b.L.length?b.L.length+' file':'vuota'}</span>${b.L.some(f=>f.t>REC)?' <span class="tag F">novità</span>':''}</summary>${b.L.length?`<table class="aqt">${b.L.slice(0,200).map(riga).join('')}</table>${b.L.length>200?`<p class="mut">…e altri ${b.L.length-200} file</p>`:''}`:''}</details>`).join('')+
+    `<p class="mut">«Apri» mostra PDF e immagini in una nuova scheda di Chrome. Word, LibreOffice ed Excel il browser non li apre: «Copia» ne scarica una copia; per modificarli aprili da Esplora file.</p>`;
+  $('#cc').querySelectorAll('[data-op]').forEach(b=>b.onclick=async()=>{const w=window.open('','_blank');try{const f=await fh[+b.dataset.op].getFile();const u=URL.createObjectURL(f);if(w)w.location=u;else window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),120000)}catch(e){if(w)w.close();toast('Non riesco ad aprirlo: '+e.message)}});
+  $('#cc').querySelectorAll('[data-dl]').forEach(b=>b.onclick=async()=>{try{const f=await fh[+b.dataset.dl].getFile(),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000)}catch(e){toast(e.message)}})}
 
 /* ---------- smistamento cartella ---------- */
 async function smista(c,src,tg){const parts=tg.split('\\'),name=parts.pop();
