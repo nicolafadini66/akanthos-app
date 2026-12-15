@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 19 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 20 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
@@ -667,6 +667,8 @@ async function smista(c,src,tg){const parts=tg.split('\\'),name=parts.pop();
 /* ---------- preventivo (modello LibreOffice) ---------- */
 const loadZip=async()=>window.JSZip;
 const PREV_DIR='PREVENTIVO_AKANTHOS_CLAUDE',PREV_MOD={'Ente pubblico':'Offerta_enti_ANA.odt','Ente pubblico – a giornata':'Offerta_enti_giornata.odt','Privato':'Offerta_privati.odt'};
+/* Soprintendenza: quella scelta nella scheda, altrimenti dedotta dalla località */
+const soprDi=c=>{if(c.sopr)return c.sopr;const t=[c.localita,c.indirizzo,c.committente].join(' ');if(/ferrara|modena|reggio|carpi|cento|comacchio|argenta|ostellato|unife/i.test(t))return SOPR[2];if(/bologna|imola|budrio|san lazzaro|casalecchio/i.test(t))return SOPR[1];return SOPR[0]};
 const soprBreve=s=>{s=s||'';for(const [k,v] of [['Ravenna','SABAP di Ravenna'],['Bologna','SABAP di Bologna'],['Modena','SABAP di Modena'],['Parma','SABAP di Parma']])if(s.includes(k))return v;return 'Soprintendenza competente'};
 const ENTE_RX=/comune|regione|provincia|universit|unife|soprintend|sabap|ministero|consorzio|agenzia|azienda usl|ausl|anas|rfi|hera|romagna acque|camera di commercio|prefettura|demanio/i;
 const TIPO_OGG={"controllo in corso d'opera":'Controllo archeologico in corso d’opera','sondaggi preventivi':'Sondaggi archeologici preventivi','scavo archeologico':'Scavo archeologico','lettura carotaggi':'Lettura archeologica di carotaggi','rilievo':'Rilievo'};
@@ -689,13 +691,28 @@ async function tPrev(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p
     const d=await dirAt(root,p,true);const sub=c.chi==='FADINI'?SUB_F:c.chi==='di altri'?SUB_A:SUB_P;for(const x of sub)await d.getDirectoryHandle(x,{create:true});if(!c.cartella){c.cartella=p}
     const tc=c.tipoComm||(ENTE_RX.test(c.committente||'')?'Ente pubblico':'Privato');
     const z=await JSZip.loadAsync(await modello(PREV_MOD[tc]||PREV_MOD['Privato']));let x=await z.file('content.xml').async('string');
-    const loc=[(c.localita||'').toUpperCase(),c.indirizzo].filter(Boolean).join(', ');
+    const ind0=(c.indirizzo||'').replace(new RegExp('^\\s*'+(c.localita||'@@').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*,?\\s*','i'),'');const loc=[(c.localita||'').toUpperCase(),ind0].filter(Boolean).join(', ');
     const tipo=TIPO_OGG[c.tipo]||c.tipo||'Controllo archeologico in corso d’opera';
     const ind=(c.indComm||'').split(/\s+[–-]\s+/),hasUff=x.includes('«UFFICIO»');
     const l1=hasUff?ind[0]:(c.ufficio||ind[0]),l2=hasUff?ind.slice(1).join(' – '):(c.ufficio?ind.join(' – '):ind.slice(1).join(' – '));
-    const map={'«COMMITTENTE»':c.committente,'«UFFICIO»':c.ufficio,'«INDIRIZZO1»':l1,'«INDIRIZZO2»':l2,'«ALLACA»':c.referente?(hasUff?'C.A.':'Alla c.a.'):'','«REFERENTE»':c.referente,'«SOPR»':soprBreve(c.sopr),
+    const map={'«COMMITTENTE»':c.committente,'«UFFICIO»':c.ufficio,'«INDIRIZZO1»':l1,'«INDIRIZZO2»':l2,'«ALLACA»':c.referente?(hasUff?'C.A.':'Alla c.a.'):'','«REFERENTE»':c.referente,'«SOPR»':soprBreve(soprDi(c)),
       '«OGGETTO1»':loc||nomeC(c),'«OGGETTO2»':c.progetto||nomeOpera(c),'«OGGETTO3»':tipo,'«TITOLO21»':tipo,'«TIPOMIN»':tipo.toLowerCase()};
-    for(const [k,v] of Object.entries(map)){if(!v)x=x.replace(new RegExp('<text:p [^>]*>'+k+'</text:p>','g'),'');x=x.split(k).join(xq(v||''))}
+    /* tendine dentro il documento Writer: clic sulla voce e scegli dalla lista */
+    const uniq=a=>[...new Set(a.map(v=>String(v||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'it'));
+    const same=D.cantieri.filter(y=>y.committente&&y.committente===c.committente);
+    const tipi=Object.values(TIPO_OGG),pagaDef='30 giorni data fattura';
+    const LIST={'«COMMITTENTE»':uniq(D.cantieri.map(y=>y.committente)),'«REFERENTE»':uniq(same.map(y=>y.referente)),'«UFFICIO»':uniq(same.map(y=>y.ufficio)),
+      '«OGGETTO3»':tipi,'«TITOLO21»':tipi,'«TIPOMIN»':tipi.map(t=>t.toLowerCase()),
+      '«SOPRL»':[...SOPR,'Soprintendenza per i Beni Archeologici dell’Emilia Romagna'],'«SOPR»':['SABAP di Ravenna','SABAP di Bologna','SABAP di Modena','SABAP di Parma'],
+      '«PAG»':['30 giorni data fattura','60 giorni data fattura','30 giorni fine mese data fattura','a vista fattura'],
+      '«P_DT»':['350,00','400,00','450,00','500,00','590,50'],'«P_DT4»':['175,00','200,00','220,00','250,00','295,00'],'«P_TS»':['250,00','280,00','291,00','300,00'],
+      '«P_REL»':['500,00','600,00','800,00','1.000,00','1.500,00','2.000,00']};
+    const priv=(PREV_MOD[tc]||'').includes('privati');
+    Object.assign(map,{'«SOPRL»':soprDi(c),'«PAG»':pagaDef,'«P_DT»':priv?'350,00':'400,00','«P_DT4»':'220,00','«P_TS»':priv?'250,00':'280,00','«P_REL»':priv?'600,00':'1.000,00'});
+    let ndd=0;const dd=(k,cur)=>{const opts=[...new Set([cur,...LIST[k]])];return `<text:drop-down text:name="${xq(k.slice(1,-1).toLowerCase()+'_'+(++ndd))}">`+opts.map(o=>`<text:label text:value="${xq(o)}"${o===cur?' text:current-selected="true"':''}/>`).join('')+xq(cur)+'</text:drop-down>'};
+    x=x.replace(/«([A-Z0-9_]*)((?:<\/text:span>|<text:span[^>]*>)+)([A-Z0-9_]*)»/g,'«$1$3»$2');
+    for(const [k,v] of Object.entries(map)){if(!v){x=x.replace(new RegExp('<text:p [^>]*>'+k+'</text:p>','g'),'');x=x.split(k).join('');continue}
+      x=LIST[k]?x.split(k).map((part,i,a)=>i<a.length-1?part+dd(k,v):part).join(''):x.split(k).join(xq(v))}
     z.file('content.xml',x);const out=await z.generateAsync({type:'uint8array',mimeType:'application/vnd.oasis.opendocument.text',compression:'DEFLATE'});
     const od=await d.getDirectoryHandle('OFFERTA E CONTRATTO',{create:true});
     const nm=(p.split('\\').pop()+'_OFFERTA').replace(/[\\/:*?"<>|]/g,'');let fn=nm+'.odt',i=2;
