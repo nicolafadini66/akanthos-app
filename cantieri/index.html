@@ -81,8 +81,9 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 21 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 22 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
+  <button id="bMod">Modelli offerta</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
   <button id="bRub">Rubrica</button>
@@ -664,6 +665,40 @@ async function smista(c,src,tg){const parts=tg.split('\\'),name=parts.pop();
     const sub=c.chi==='FADINI'?SUB_F:SUB_A,d=await dirAt(root,tg);for(const x of sub)await d.getDirectoryHandle(x,{create:true});
     toast('Cartella smistata');renderAll()}catch(e){toast('Spostamento non riuscito: '+e.message)}}
 
+/* ---------- modelli di offerta: voci, tendine e prezzi modificabili da Cantieri ---------- */
+const MODCFG_FILE='Impostazioni_offerte.json';
+const MODCFG_DEF={
+  privati:{compreso:['controllo dei lavori in corso d’opera','rapporti con la Direzione Scientifica','invio di report settimanali alla Direzione Scientifica (ove richiesto)','documentazione grafica, fotografica e schedografica','relazione archeologica finale'],
+    noncompreso:['movimento terra con mezzo meccanico','copertura cantiere','allontanamento acqua tramite apposita pompa','interventi di restauro (ove richiesti)','analisi specialistiche (ove richieste)','consulenze professionali aggiuntive (ove richieste)','ogni altro onere non espressamente incluso'],
+    prezzi:{P_DT:'350,00',P_TS:'250,00',P_REL:'600,00'}},
+  giornata:{compreso:['controllo dei lavori in corso d’opera','pulizia areale finalizzata alla redazione della documentazione','rapporti con la Direzione Scientifica','invio di report settimanali alla Direzione Scientifica','documentazione grafica, fotografica e schedografica','relazione archeologica finale relativa a “{tipo}”'],
+    noncompreso:['movimento terra con mezzo meccanico','scavo archeologico stratigrafico','relazione archeologica finale relativa a “scavo archeologico stratigrafico”','ogni altro onere non espressamente compreso'],
+    prezzi:{P_DT:'400,00',P_DT4:'220,00',P_TS:'280,00',P_REL:'1.000,00'}},
+  tendine:{P_DT:['350,00','400,00','450,00','500,00','590,50'],P_DT4:['175,00','200,00','220,00','250,00','295,00'],P_TS:['250,00','280,00','290,00','291,00','300,00'],
+    P_REL:['500,00','600,00','800,00','1.000,00','1.500,00','2.000,00'],PAG:['30 giorni data fattura','60 giorni data fattura','30 giorni fine mese data fattura','a vista fattura']}};
+const MODNOMI={privati:'Privati (come Forlimpopoli)',giornata:'Enti pubblici a giornata (come Cattolica)'};
+const TENDNOMI={P_DT:'Direttore – giornata',P_DT4:'Direttore – mezza giornata',P_TS:'Tecnico di scavo – giornata',P_REL:'Relazione a corpo',PAG:'Pagamento'};
+let MODCFG=null;
+async function cfgLoad(){if(MODCFG)return MODCFG;let j={};try{j=JSON.parse(await readText(await dirAt(root,PREV_DIR),MODCFG_FILE)||'{}')}catch{}
+  const d=JSON.parse(JSON.stringify(MODCFG_DEF));for(const k of ['privati','giornata'])d[k]={...d[k],...(j[k]||{}),prezzi:{...d[k].prezzi,...(j[k]?.prezzi||{})}};d.tendine={...d.tendine,...(j.tendine||{})};return MODCFG=d}
+async function cfgSave(){await writeFile(await dirAt(root,PREV_DIR,true),MODCFG_FILE,JSON.stringify(MODCFG,null,1))}
+const modKey=tc=>(PREV_MOD[tc]||'').includes('privati')?'privati':(PREV_MOD[tc]||'').includes('giornata')?'giornata':null;
+async function paginaModelli(){if(!root)return;cur=null;const M=$('#main'),cfg=await cfgLoad();
+  const ta=(id,arr)=>`<textarea id="${id}" rows="${Math.max(4,arr.length+1)}" style="width:100%;font:inherit">${esc(arr.join('\n'))}</textarea>`;
+  M.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Modelli di offerta</h2><button class="pr" id="mSave">Salva i modelli</button></div>
+   <p class="mut">Qui cambi le voci che finiscono in ogni nuova offerta, senza aprire Writer. Una voce per riga; {tipo} diventa il tipo di intervento. Impaginazione, testi degli articoli e firme restano quelli dei file Writer in AKANTHOS\\${PREV_DIR}. Le offerte già create non cambiano.</p>
+   ${['privati','giornata'].map(k=>`<div class="card"><h3 style="margin-top:0">${MODNOMI[k]}</h3>
+     <div class="grid"><div><label class="f">La tariffa è comprensiva di</label>${ta('m_'+k+'_c',cfg[k].compreso)}</div><div><label class="f">La tariffa non è comprensiva di</label>${ta('m_'+k+'_n',cfg[k].noncompreso)}</div></div>
+     <div class="grid" style="margin-top:8px">${Object.keys(cfg[k].prezzi).map(p=>`<div><label class="f">${TENDNOMI[p]} – prezzo proposto</label><input id="m_${k}_${p}" value="${esc(cfg[k].prezzi[p])}"></div>`).join('')}</div></div>`).join('')}
+   <div class="card"><h3 style="margin-top:0">Tendine nel documento</h3><p class="mut" style="margin-top:0">Valori separati da punto e virgola.</p>
+     <div class="grid">${Object.keys(cfg.tendine).map(t=>`<div><label class="f">${TENDNOMI[t]}</label><input id="m_t_${t}" value="${esc(cfg.tendine[t].join('; '))}"></div>`).join('')}</div></div>
+   <div class="card"><p style="margin:0">Testi degli articoli, intestazione o impaginazione: <button id="mApri">Mostra i file dei modelli</button></p><p class="mut" id="mPath" style="margin-bottom:0"></p></div>`;
+  $('#mSave').onclick=async()=>{const L=id=>$('#'+id).value.split('\n').map(s=>s.trim()).filter(Boolean);
+    for(const k of ['privati','giornata']){cfg[k].compreso=L('m_'+k+'_c');cfg[k].noncompreso=L('m_'+k+'_n');for(const p of Object.keys(cfg[k].prezzi))cfg[k].prezzi[p]=$('#m_'+k+'_'+p).value.trim()}
+    for(const t of Object.keys(cfg.tendine))cfg.tendine[t]=$('#m_t_'+t).value.split(';').map(s=>s.trim()).filter(Boolean);
+    try{await cfgSave();toast('Modelli salvati: valgono per le prossime offerte')}catch(e){toast('Non riesco a salvare: '+e.message)}};
+  $('#mApri').onclick=()=>{$('#mPath').innerHTML=`I file sono in <span class="path">AKANTHOS\\${PREV_DIR}</span>: ${Object.values(PREV_MOD).map(esc).join(', ')}. Il browser non può aprire Writer da solo: apri la cartella in Esplora file e fai doppio clic sul modello.`}}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='bMod')paginaModelli()});
 /* ---------- preventivo (modello LibreOffice) ---------- */
 const loadZip=async()=>window.JSZip;
 const PREV_DIR='PREVENTIVO_AKANTHOS_CLAUDE',PREV_MOD={'Ente pubblico':'Offerta_enti_ANA.odt','Ente pubblico – a giornata':'Offerta_enti_giornata.odt','Privato':'Offerta_privati.odt'};
@@ -676,17 +711,24 @@ async function modello(f){try{const d=await dirAt(root,PREV_DIR);return await (a
 /* nome dell'opera senza il «_COMMITTENTE» finale usato nel nome della cartella */
 const nomeOpera=c=>{let n=(c.nome||'').trim();const m=/^(.*)_([^_]+)$/.exec(n);if(m&&(c.committente||'').toUpperCase().includes(m[2].trim().toUpperCase()))n=m[1];return n.replace(/_/g,' – ').trim()};
 const xq=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
-async function tPrev(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p),of=h?await tryDir(h,'OFFERTA E CONTRATTO'):null;
+async function tPrev(c){await fixBase(c);const cfgP=root?await cfgLoad():MODCFG_DEF,mkP=modKey(c.tipoComm||(ENTE_RX.test(c.committente||'')?'Ente pubblico':'Privato'));const p=pathOf(c),h=await tryDir(root,p),of=h?await tryDir(h,'OFFERTA E CONTRATTO'):null;
   const files=[];for(const d of [h,of])if(d)for await(const [n,e] of d.entries())if(e.kind==='file'&&/\.(ods|odt|pdf|docx?)$/i.test(n)&&/offert|prevent|prev\b/i.test(n))files.push(n);
   $('#tb').innerHTML=`<div class="card"><p style="margin-top:0">L'offerta nasce dal tuo modello in Writer (cartella AKANTHOS\\${PREV_DIR}: enti con tabella ANA come Ex IPSIA, enti a giornata come Cattolica, privati come Forlimpopoli): la creo nella cartella del cantiere già compilata. La apri in LibreOffice Writer, la vedi esattamente come sarà il PDF, correggi lì prezzi e testi e fai <b>File → Esporta come PDF</b>: il nome proposto è già quello giusto.</p><div class="grid">
    ${F('ufficio','Ufficio / settore del committente (riga sotto il nome)',c.ufficio)}${F('indComm','Indirizzo del committente (es. Via Roma 1 – 47521 Cesena FC)',c.indComm)}${F('referente','Alla c.a.',c.referente)}${F('progetto','Oggetto: progetto o opera',c.progetto)}${S('tipo','Tipologia di intervento',c.tipo,TIPI,true)}
    ${S('tipoComm','Modello di offerta',c.tipoComm||(ENTE_RX.test(c.committente||'')?'Ente pubblico':'Privato'),['Ente pubblico','Ente pubblico – a giornata','Privato'])}${F('dPrev','Data del preventivo',c.dPrev||oggi(),'date')}</div>
    <div style="margin-top:10px">${S('sopr','Soprintendenza (art. 3)',c.sopr||SOPR[0],SOPR,true)}</div>
+   ${mkP?`<div class="grid" style="margin-top:12px">${[['compreso','La tariffa è comprensiva di'],['noncompreso','La tariffa non è comprensiva di']].map(([k,l])=>`<div><label class="f">${l}</label>
+     ${cfgP[mkP][k].map(v=>`<label style="display:block;font-size:13px"><input type="checkbox" class="pvChk" data-g="${k}" data-v="${esc(v)}" ${((c.prevNo||{})[k]||[]).includes(v)?'':'checked'}> ${esc(v.replace(/\{tipo\}/g,'…'))}</label>`).join('')}
+     <input class="pvPiu" data-g="${k}" placeholder="voce in più solo per questa offerta (separa con ;)" value="${esc(((c.prevPiu||{})[k]||[]).join('; '))}" style="margin-top:4px"></div>`).join('')}</div>
+     <p class="mut" style="font-size:12px">Le voci fisse le cambi in <a href="#" id="pvMod">Modelli offerta</a>.</p>`:'<p class="mut">Modello con tabella ANA: niente elenchi «comprensiva / non comprensiva».</p>'}
 
    <div class="row" style="margin-top:12px"><button class="pr" id="pgo">Crea l'offerta in Writer</button></div>
    <p class="mut">Lo salvo in <span class="path">AKANTHOS\\${esc(p)}\\OFFERTA E CONTRATTO</span>: con il nome <b>${esc(p.split('\\').pop())}_OFFERTA.odt</b>. L'ipotesi di intervento non c'è: quando serve la aggiungi in Writer. Il nome della cartella è provvisorio: all'affidamento lo cambi qui in Cantieri.</p></div>
    <div class="card"><h3 style="margin-top:0">Preventivi in cartella</h3>${files.length?files.sort(cmp).map(n=>`<div>${esc(n)}</div>`).join(''):'<span class="mut">Nessuno.</span>'}</div>`;
-  $('#tb').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{c[el.dataset.k]=el.value.trim();c.upd=Date.now();save()});
+  $('#tb').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{c[el.dataset.k]=el.value.trim();c.upd=Date.now();save();if(el.dataset.k==='tipoComm')tPrev(c)});
+  $('#tb').querySelectorAll('.pvChk').forEach(el=>el.onchange=()=>{const g=el.dataset.g,v=el.dataset.v;c.prevNo=c.prevNo||{};const a=new Set(c.prevNo[g]||[]);el.checked?a.delete(v):a.add(v);c.prevNo[g]=[...a];c.upd=Date.now();save()});
+  $('#tb').querySelectorAll('.pvPiu').forEach(el=>el.onchange=()=>{c.prevPiu=c.prevPiu||{};c.prevPiu[el.dataset.g]=el.value.split(';').map(s=>s.trim()).filter(Boolean);c.upd=Date.now();save()});
+  {const pm=$('#pvMod');if(pm)pm.onclick=e=>{e.preventDefault();paginaModelli()}}
   $('#pgo').onclick=async()=>{try{const JSZip=await loadZip();if(!c.dPrev)c.dPrev=oggi();
     const d=await dirAt(root,p,true);const sub=c.chi==='FADINI'?SUB_F:c.chi==='di altri'?SUB_A:SUB_P;for(const x of sub)await d.getDirectoryHandle(x,{create:true});if(!c.cartella){c.cartella=p}
     const tc=c.tipoComm||(ENTE_RX.test(c.committente||'')?'Ente pubblico':'Privato');
@@ -707,8 +749,15 @@ async function tPrev(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p
       '«PAG»':['30 giorni data fattura','60 giorni data fattura','30 giorni fine mese data fattura','a vista fattura'],
       '«P_DT»':['350,00','400,00','450,00','500,00','590,50'],'«P_DT4»':['175,00','200,00','220,00','250,00','295,00'],'«P_TS»':['250,00','280,00','290,00','291,00','300,00'],
       '«P_REL»':['500,00','600,00','800,00','1.000,00','1.500,00','2.000,00']};
-    const priv=(PREV_MOD[tc]||'').includes('privati');
-    Object.assign(map,{'«SOPRL»':soprDi(c),'«PAG»':pagaDef,'«P_DT»':priv?'350,00':'400,00','«P_DT4»':'220,00','«P_TS»':priv?'250,00':'280,00','«P_REL»':priv?'600,00':'1.000,00'});
+    const cfg=await cfgLoad(),mk=modKey(tc);Object.assign(LIST,{'«P_DT»':cfg.tendine.P_DT,'«P_DT4»':cfg.tendine.P_DT4,'«P_TS»':cfg.tendine.P_TS,'«P_REL»':cfg.tendine.P_REL,'«PAG»':cfg.tendine.PAG});
+    Object.assign(map,{'«SOPRL»':soprDi(c),'«PAG»':cfg.tendine.PAG[0]||pagaDef});
+    if(mk)for(const [p,v] of Object.entries(cfg[mk].prezzi))map['«'+p+'»']=v;
+    /* voci comprese / non comprese: quelle spuntate nella scheda (di norma tutte) */
+    if(mk)for(const [ph,key] of [['«COMPRESO»','compreso'],['«NONCOMPRESO»','noncompreso']]){
+      const no=new Set((c.prevNo||{})[key]||[]),voci=[...cfg[mk][key].filter(v=>!no.has(v)),...(((c.prevPiu||{})[key])||[])].map(v=>v.replace(/\{tipo\}/g,tipo.toLowerCase()));
+      const rx=new RegExp('<text:list-item>(<text:p [^>]*>)'+ph+'</text:p></text:list-item>');const m=rx.exec(x);
+      if(m)x=x.replace(m[0],voci.map(v=>'<text:list-item>'+m[1]+xq(v)+'</text:p></text:list-item>').join(''));
+      else{const m2=new RegExp('(<text:p [^>]*>)'+ph+'</text:p>').exec(x);if(m2)x=x.replace(m2[0],voci.map(v=>m2[1]+xq(v)+'</text:p>').join(''))}}
     let ndd=0;const dd=(k,cur)=>{const opts=[...new Set([cur,...LIST[k]])];return `<text:drop-down text:name="${xq(k.slice(1,-1).toLowerCase()+'_'+(++ndd))}">`+opts.map(o=>`<text:label text:value="${xq(o)}"${o===cur?' text:current-selected="true"':''}/>`).join('')+xq(cur)+'</text:drop-down>'};
     x=x.replace(/«([A-Z0-9_]*)((?:<\/text:span>|<text:span[^>]*>)+)([A-Z0-9_]*)»/g,'«$1$3»$2');
     for(const [k,v] of Object.entries(map)){if(!v){x=x.replace(new RegExp('<text:p [^>]*>'+k+'</text:p>','g'),'');x=x.split(k).join('');continue}
