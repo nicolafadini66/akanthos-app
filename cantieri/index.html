@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 18 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 19 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
@@ -666,7 +666,8 @@ async function smista(c,src,tg){const parts=tg.split('\\'),name=parts.pop();
 
 /* ---------- preventivo (modello LibreOffice) ---------- */
 const loadZip=async()=>window.JSZip;
-const PREV_DIR='PREVENTIVO_AKANTHOS_CLAUDE',PREV_ENTI='Offerta_enti.odt',PREV_PRIV='Offerta_privati.odt';
+const PREV_DIR='PREVENTIVO_AKANTHOS_CLAUDE',PREV_MOD={'Ente pubblico':'Offerta_enti_ANA.odt','Ente pubblico – a giornata':'Offerta_enti_giornata.odt','Privato':'Offerta_privati.odt'};
+const soprBreve=s=>{s=s||'';for(const [k,v] of [['Ravenna','SABAP di Ravenna'],['Bologna','SABAP di Bologna'],['Modena','SABAP di Modena'],['Parma','SABAP di Parma']])if(s.includes(k))return v;return 'Soprintendenza competente'};
 const ENTE_RX=/comune|regione|provincia|universit|unife|soprintend|sabap|ministero|consorzio|agenzia|azienda usl|ausl|anas|rfi|hera|romagna acque|camera di commercio|prefettura|demanio/i;
 const TIPO_OGG={"controllo in corso d'opera":'Controllo archeologico in corso d’opera','sondaggi preventivi':'Sondaggi archeologici preventivi','scavo archeologico':'Scavo archeologico','lettura carotaggi':'Lettura archeologica di carotaggi','rilievo':'Rilievo'};
 async function modello(f){try{const d=await dirAt(root,PREV_DIR);return await (await (await d.getFileHandle(f)).getFile()).arrayBuffer()}catch{throw new Error('manca il modello «'+f+'» in AKANTHOS\\'+PREV_DIR)}}
@@ -675,9 +676,9 @@ const nomeOpera=c=>{let n=(c.nome||'').trim();const m=/^(.*)_([^_]+)$/.exec(n);i
 const xq=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 async function tPrev(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p),of=h?await tryDir(h,'OFFERTA E CONTRATTO'):null;
   const files=[];for(const d of [h,of])if(d)for await(const [n,e] of d.entries())if(e.kind==='file'&&/\.(ods|odt|pdf|docx?)$/i.test(n)&&/offert|prevent|prev\b/i.test(n))files.push(n);
-  $('#tb').innerHTML=`<div class="card"><p style="margin-top:0">L'offerta nasce dal tuo modello in Writer (cartella AKANTHOS\\${PREV_DIR}: <b>${PREV_ENTI}</b> per gli enti, <b>${PREV_PRIV}</b> per i privati): la creo nella cartella del cantiere già compilata. La apri in LibreOffice Writer, la vedi esattamente come sarà il PDF, correggi lì prezzi e testi e fai <b>File → Esporta come PDF</b>: il nome proposto è già quello giusto.</p><div class="grid">
+  $('#tb').innerHTML=`<div class="card"><p style="margin-top:0">L'offerta nasce dal tuo modello in Writer (cartella AKANTHOS\\${PREV_DIR}: enti con tabella ANA come Ex IPSIA, enti a giornata come Cattolica, privati come Forlimpopoli): la creo nella cartella del cantiere già compilata. La apri in LibreOffice Writer, la vedi esattamente come sarà il PDF, correggi lì prezzi e testi e fai <b>File → Esporta come PDF</b>: il nome proposto è già quello giusto.</p><div class="grid">
    ${F('ufficio','Ufficio / settore del committente (riga sotto il nome)',c.ufficio)}${F('indComm','Indirizzo del committente (es. Via Roma 1 – 47521 Cesena FC)',c.indComm)}${F('referente','Alla c.a.',c.referente)}${F('progetto','Oggetto: progetto o opera',c.progetto)}${S('tipo','Tipologia di intervento',c.tipo,TIPI,true)}
-   ${S('tipoComm','Committente',c.tipoComm||(ENTE_RX.test(c.committente||'')?'Ente pubblico':'Privato'),['Ente pubblico','Privato'])}${F('dPrev','Data del preventivo',c.dPrev||oggi(),'date')}</div>
+   ${S('tipoComm','Modello di offerta',c.tipoComm||(ENTE_RX.test(c.committente||'')?'Ente pubblico':'Privato'),['Ente pubblico','Ente pubblico – a giornata','Privato'])}${F('dPrev','Data del preventivo',c.dPrev||oggi(),'date')}</div>
    <div style="margin-top:10px">${S('sopr','Soprintendenza (art. 3)',c.sopr||SOPR[0],SOPR,true)}</div>
 
    <div class="row" style="margin-top:12px"><button class="pr" id="pgo">Crea l'offerta in Writer</button></div>
@@ -687,12 +688,14 @@ async function tPrev(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p
   $('#pgo').onclick=async()=>{try{const JSZip=await loadZip();if(!c.dPrev)c.dPrev=oggi();
     const d=await dirAt(root,p,true);const sub=c.chi==='FADINI'?SUB_F:c.chi==='di altri'?SUB_A:SUB_P;for(const x of sub)await d.getDirectoryHandle(x,{create:true});if(!c.cartella){c.cartella=p}
     const tc=c.tipoComm||(ENTE_RX.test(c.committente||'')?'Ente pubblico':'Privato');
-    const z=await JSZip.loadAsync(await modello(tc==='Ente pubblico'?PREV_ENTI:PREV_PRIV));let x=await z.file('content.xml').async('string');
+    const z=await JSZip.loadAsync(await modello(PREV_MOD[tc]||PREV_MOD['Privato']));let x=await z.file('content.xml').async('string');
     const loc=[(c.localita||'').toUpperCase(),c.indirizzo].filter(Boolean).join(', ');
     const tipo=TIPO_OGG[c.tipo]||c.tipo||'Controllo archeologico in corso d’opera';
-    const map={'«COMMITTENTE»':c.committente,'«INDIRIZZO1»':c.ufficio||c.indComm,'«INDIRIZZO2»':c.ufficio?c.indComm:'','«ALLACA»':c.referente?'Alla c.a.':'','«REFERENTE»':c.referente,
+    const ind=(c.indComm||'').split(/\s+[–-]\s+/),hasUff=x.includes('«UFFICIO»');
+    const l1=hasUff?ind[0]:(c.ufficio||ind[0]),l2=hasUff?ind.slice(1).join(' – '):(c.ufficio?ind.join(' – '):ind.slice(1).join(' – '));
+    const map={'«COMMITTENTE»':c.committente,'«UFFICIO»':c.ufficio,'«INDIRIZZO1»':l1,'«INDIRIZZO2»':l2,'«ALLACA»':c.referente?(hasUff?'C.A.':'Alla c.a.'):'','«REFERENTE»':c.referente,'«SOPR»':soprBreve(c.sopr),
       '«OGGETTO1»':loc||nomeC(c),'«OGGETTO2»':c.progetto||nomeOpera(c),'«OGGETTO3»':tipo,'«TITOLO21»':tipo,'«TIPOMIN»':tipo.toLowerCase()};
-    for(const [k,v] of Object.entries(map))x=x.split(k).join(xq(v||''));
+    for(const [k,v] of Object.entries(map)){if(!v)x=x.replace(new RegExp('<text:p [^>]*>'+k+'</text:p>','g'),'');x=x.split(k).join(xq(v||''))}
     z.file('content.xml',x);const out=await z.generateAsync({type:'uint8array',mimeType:'application/vnd.oasis.opendocument.text',compression:'DEFLATE'});
     const od=await d.getDirectoryHandle('OFFERTA E CONTRATTO',{create:true});
     const nm=(p.split('\\').pop()+'_OFFERTA').replace(/[\\/:*?"<>|]/g,'');let fn=nm+'.odt',i=2;
