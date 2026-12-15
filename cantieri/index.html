@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 20 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 21 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
@@ -705,7 +705,7 @@ async function tPrev(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p
       '«OGGETTO3»':tipi,'«TITOLO21»':tipi,'«TIPOMIN»':tipi.map(t=>t.toLowerCase()),
       '«SOPRL»':[...SOPR,'Soprintendenza per i Beni Archeologici dell’Emilia Romagna'],'«SOPR»':['SABAP di Ravenna','SABAP di Bologna','SABAP di Modena','SABAP di Parma'],
       '«PAG»':['30 giorni data fattura','60 giorni data fattura','30 giorni fine mese data fattura','a vista fattura'],
-      '«P_DT»':['350,00','400,00','450,00','500,00','590,50'],'«P_DT4»':['175,00','200,00','220,00','250,00','295,00'],'«P_TS»':['250,00','280,00','291,00','300,00'],
+      '«P_DT»':['350,00','400,00','450,00','500,00','590,50'],'«P_DT4»':['175,00','200,00','220,00','250,00','295,00'],'«P_TS»':['250,00','280,00','290,00','291,00','300,00'],
       '«P_REL»':['500,00','600,00','800,00','1.000,00','1.500,00','2.000,00']};
     const priv=(PREV_MOD[tc]||'').includes('privati');
     Object.assign(map,{'«SOPRL»':soprDi(c),'«PAG»':pagaDef,'«P_DT»':priv?'350,00':'400,00','«P_DT4»':'220,00','«P_TS»':priv?'250,00':'280,00','«P_REL»':priv?'600,00':'1.000,00'});
