@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 17 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 18 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
@@ -666,34 +666,37 @@ async function smista(c,src,tg){const parts=tg.split('\\'),name=parts.pop();
 
 /* ---------- preventivo (modello LibreOffice) ---------- */
 const loadZip=async()=>window.JSZip;
-const PREV_DIR='PREVENTIVO_AKANTHOS_CLAUDE',PREV_FILE='Preventivo_Akanthos.ods';
+const PREV_DIR='PREVENTIVO_AKANTHOS_CLAUDE',PREV_ENTI='Offerta_enti.odt',PREV_PRIV='Offerta_privati.odt';
 const ENTE_RX=/comune|regione|provincia|universit|unife|soprintend|sabap|ministero|consorzio|agenzia|azienda usl|ausl|anas|rfi|hera|romagna acque|camera di commercio|prefettura|demanio/i;
-const TIPO_OGG={"controllo in corso d'opera":'Controllo archeologico in corso d’opera','sondaggi preventivi':'Indagine archeologica preventiva – sondaggi','scavo archeologico':'Scavo archeologico','lettura carotaggi':'Lettura archeologica di carotaggi','rilievo':'Rilievo'};
-async function modello(){try{const d=await dirAt(root,PREV_DIR);return await (await (await d.getFileHandle(PREV_FILE)).getFile()).arrayBuffer()}catch{throw new Error('manca il modello «'+PREV_FILE+'» in AKANTHOS\\'+PREV_DIR)}}
+const TIPO_OGG={"controllo in corso d'opera":'Controllo archeologico in corso d’opera','sondaggi preventivi':'Sondaggi archeologici preventivi','scavo archeologico':'Scavo archeologico','lettura carotaggi':'Lettura archeologica di carotaggi','rilievo':'Rilievo'};
+async function modello(f){try{const d=await dirAt(root,PREV_DIR);return await (await (await d.getFileHandle(f)).getFile()).arrayBuffer()}catch{throw new Error('manca il modello «'+f+'» in AKANTHOS\\'+PREV_DIR)}}
+/* nome dell'opera senza il «_COMMITTENTE» finale usato nel nome della cartella */
+const nomeOpera=c=>{let n=(c.nome||'').trim();const m=/^(.*)_([^_]+)$/.exec(n);if(m&&(c.committente||'').toUpperCase().includes(m[2].trim().toUpperCase()))n=m[1];return n.replace(/_/g,' – ').trim()};
 const xq=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 async function tPrev(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p),of=h?await tryDir(h,'OFFERTA E CONTRATTO'):null;
   const files=[];for(const d of [h,of])if(d)for await(const [n,e] of d.entries())if(e.kind==='file'&&/\.(ods|odt|pdf|docx?)$/i.test(n)&&/offert|prevent|prev\b/i.test(n))files.push(n);
-  $('#tb').innerHTML=`<div class="card"><p style="margin-top:0">Il preventivo nasce dal foglio <b>Preventivo_Akanthos</b> (cartella AKANTHOS\\${PREV_DIR}): lo creo nella cartella del cantiere con il MODULO già compilato. Lo apri in LibreOffice, completi voci e prezzi e premi <b>ESPORTA PDF</b>: il PDF si salva accanto, nella cartella del cantiere.</p><div class="grid">
-   ${F('ufficio','Ufficio / settore del committente',c.ufficio)}${F('referente','Alla c.a.',c.referente)}${F('progetto','Oggetto: progetto o opera',c.progetto)}${S('tipo','Tipologia di intervento',c.tipo,TIPI,true)}
+  $('#tb').innerHTML=`<div class="card"><p style="margin-top:0">L'offerta nasce dal tuo modello in Writer (cartella AKANTHOS\\${PREV_DIR}: <b>${PREV_ENTI}</b> per gli enti, <b>${PREV_PRIV}</b> per i privati): la creo nella cartella del cantiere già compilata. La apri in LibreOffice Writer, la vedi esattamente come sarà il PDF, correggi lì prezzi e testi e fai <b>File → Esporta come PDF</b>: il nome proposto è già quello giusto.</p><div class="grid">
+   ${F('ufficio','Ufficio / settore del committente (riga sotto il nome)',c.ufficio)}${F('indComm','Indirizzo del committente (es. Via Roma 1 – 47521 Cesena FC)',c.indComm)}${F('referente','Alla c.a.',c.referente)}${F('progetto','Oggetto: progetto o opera',c.progetto)}${S('tipo','Tipologia di intervento',c.tipo,TIPI,true)}
    ${S('tipoComm','Committente',c.tipoComm||(ENTE_RX.test(c.committente||'')?'Ente pubblico':'Privato'),['Ente pubblico','Privato'])}${F('dPrev','Data del preventivo',c.dPrev||oggi(),'date')}</div>
    <div style="margin-top:10px">${S('sopr','Soprintendenza (art. 3)',c.sopr||SOPR[0],SOPR,true)}</div>
 
-   <div class="row" style="margin-top:12px"><button class="pr" id="pgo">Crea il preventivo in LibreOffice</button></div>
-   <p class="mut">Lo salvo in <span class="path">AKANTHOS\\${esc(p)}\\OFFERTA E CONTRATTO</span>: aprilo da lì con doppio clic e abilita le macro. Ente pubblico: tabella ANA ed elenco prezzi unitari; privato: giornata, relazione a corpo, Art. 3-5 e firme. Il nome della cartella è provvisorio: all'affidamento lo cambi qui in Cantieri.</p></div>
+   <div class="row" style="margin-top:12px"><button class="pr" id="pgo">Crea l'offerta in Writer</button></div>
+   <p class="mut">Lo salvo in <span class="path">AKANTHOS\\${esc(p)}\\OFFERTA E CONTRATTO</span>: con il nome <b>${esc(p.split('\\').pop())}_OFFERTA.odt</b>. L'ipotesi di intervento non c'è: quando serve la aggiungi in Writer. Il nome della cartella è provvisorio: all'affidamento lo cambi qui in Cantieri.</p></div>
    <div class="card"><h3 style="margin-top:0">Preventivi in cartella</h3>${files.length?files.sort(cmp).map(n=>`<div>${esc(n)}</div>`).join(''):'<span class="mut">Nessuno.</span>'}</div>`;
   $('#tb').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{c[el.dataset.k]=el.value.trim();c.upd=Date.now();save()});
   $('#pgo').onclick=async()=>{try{const JSZip=await loadZip();if(!c.dPrev)c.dPrev=oggi();
     const d=await dirAt(root,p,true);const sub=c.chi==='FADINI'?SUB_F:c.chi==='di altri'?SUB_A:SUB_P;for(const x of sub)await d.getDirectoryHandle(x,{create:true});if(!c.cartella){c.cartella=p}
-    const z=await JSZip.loadAsync(await modello());let x=await z.file('content.xml').async('string');
-    const loc=[(c.localita||'').toUpperCase(),c.indirizzo].filter(Boolean).join(', ');
     const tc=c.tipoComm||(ENTE_RX.test(c.committente||'')?'Ente pubblico':'Privato');
-    const map={'«COMMITTENTE»':c.committente,'«RIGA2»':c.ufficio,'«RIGA3»':'','«RIGA4»':'','«REFERENTE»':c.referente,'«OGGETTO1»':loc||nomeC(c),'«OGGETTO2»':c.progetto||c.nome,
-      '«OGGETTO3»':TIPO_OGG[c.tipo]||c.tipo||'Controllo archeologico in corso d’opera','«TIPOCOMM»':tc};
+    const z=await JSZip.loadAsync(await modello(tc==='Ente pubblico'?PREV_ENTI:PREV_PRIV));let x=await z.file('content.xml').async('string');
+    const loc=[(c.localita||'').toUpperCase(),c.indirizzo].filter(Boolean).join(', ');
+    const tipo=TIPO_OGG[c.tipo]||c.tipo||'Controllo archeologico in corso d’opera';
+    const map={'«COMMITTENTE»':c.committente,'«INDIRIZZO1»':c.ufficio||c.indComm,'«INDIRIZZO2»':c.ufficio?c.indComm:'','«ALLACA»':c.referente?'Alla c.a.':'','«REFERENTE»':c.referente,
+      '«OGGETTO1»':loc||nomeC(c),'«OGGETTO2»':c.progetto||nomeOpera(c),'«OGGETTO3»':tipo,'«TITOLO21»':tipo,'«TIPOMIN»':tipo.toLowerCase()};
     for(const [k,v] of Object.entries(map))x=x.split(k).join(xq(v||''));
-    z.file('content.xml',x);const out=await z.generateAsync({type:'uint8array',mimeType:'application/vnd.oasis.opendocument.spreadsheet',compression:'DEFLATE'});
+    z.file('content.xml',x);const out=await z.generateAsync({type:'uint8array',mimeType:'application/vnd.oasis.opendocument.text',compression:'DEFLATE'});
     const od=await d.getDirectoryHandle('OFFERTA E CONTRATTO',{create:true});
-    let nm=`${(c.localita||'').toUpperCase()}, ${c.nome||''} - ${c.tipo||'Controllo archeologico'} - OFFERTA`.replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim(),fn=nm+'.ods',i=2;
-    while(true){try{await od.getFileHandle(fn);fn=`${nm} (${i++}).ods`}catch{break}}
+    const nm=(p.split('\\').pop()+'_OFFERTA').replace(/[\\/:*?"<>|]/g,'');let fn=nm+'.odt',i=2;
+    while(true){try{await od.getFileHandle(fn);fn=`${nm} (${i++}).odt`}catch{break}}
     await writeFile(od,fn,out);if(c.stato!=='preventivo'&&!c.dAff)c.stato='preventivo';save();toast('Creato: '+fn);tPrev(c)}catch(e){toast('Non riesco a creare il preventivo: '+e.message)}}}
 
 /* ---------- posta: lettura .eml (anche PEC) ---------- */
