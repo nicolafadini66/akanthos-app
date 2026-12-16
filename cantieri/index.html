@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 31 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 32 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bMod">Modelli offerta</button>
   <button id="bNew">+ Nuovo cantiere</button>
@@ -977,7 +977,7 @@ function campoPer(prima,dopo,st){const p=prima.toLowerCase().replace(/\s+/g,' ')
   return null}
 /* compila il testo XML di un documento; restituisce il nuovo XML e cosa ha scritto */
 const UNA_VOLTA=new Set(['nomeCompleto','lrNome','lrCognome','lrNatoA','lrNatoIl','lrCf','lrResComune','lrResVia','conto','banca','agenzia','iban']);
-function compilaXml(xml,odt,V){const st={ultimo:null,az:false,usati:new Set(),dlg:String(V.delegati||'').split(/\n/).map(r=>r.split(';').map(x=>x.trim())).filter(r=>r[0])},fatti=[],vuoti={n:0};
+function compilaXml(xml,odt,V){const righe=[];const st={ultimo:null,az:false,usati:new Set(),dlg:String(V.delegati||'').split(/\n/).map(r=>r.split(';').map(x=>x.trim())).filter(r=>r[0])},fatti=[],vuoti={n:0};
   const reP=odt?/<text:(p|h)\b[^>]*>[\s\S]*?<\/text:\1>/g:/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g;
   const out=xml.replace(reP,par=>{
     const tok=[];const reT=odt?/(<[^>]+>)|([^<]+)/g:/(<w:t\b[^>]*>)([^<]*)(<\/w:t>)|(<[^>]+>)|([^<]+)/g;let m;
@@ -998,15 +998,24 @@ function compilaXml(xml,odt,V){const st={ultimo:null,az:false,usati:new Set(),dl
       if(/\bvia\/piazza\s*$/i.test(lab))v=v.replace(/^(via|piazza|viale|corso)\s+/i,'');
       if(k==='lrQualita'&&/qualit[aà]\s*$/i.test(lab)&&!/^di\b/i.test(v))v='di '+v;
       cambi.push({s:b.index,e:b.index+b[0].length,v:' '+v+' '});fatti.push(k)}
+    {let t=plain;for(const ch of [...cambi].sort((a,b)=>b.s-a.s))t=t.slice(0,ch.s)+'\u0001'+ch.v.trim()+'\u0002'+t.slice(ch.e);if(t.trim())righe.push(t)}
     if(!cambi.length)return par;
     for(const ch of cambi.reverse()){let first=true;for(let i=T.length-1;i>=0;i--){const a=off[i],z=a+T[i].txt.length;if(z<=ch.s||a>=ch.e)continue;
         const s=Math.max(ch.s,a)-a,e=Math.min(ch.e,z)-a;const ins=(ch.s>=a)?ch.v:'';T[i].txt=T[i].txt.slice(0,s)+ins+T[i].txt.slice(e)}}
     return tok.map(t=>t.tag!==undefined?t.tag:xq(t.txt)).join('').replace(/<w:t>( [^<]*|[^<]* )<\/w:t>/g,'<w:t xml:space="preserve">$1</w:t>')});
-  return {xml:out,fatti,vuoti:vuoti.n}}
+  return {xml:out,fatti,vuoti:vuoti.n,righe}}
 async function compilaModulo(c,dir,nome){const A=await datiLoad(),V=valoriModulo(c,A);
   const f=await (await dir.getFileHandle(nome)).getFile();const z=await JSZip.loadAsync(await f.arrayBuffer());
   const odt=/\.odt$/i.test(nome),part=odt?'content.xml':'word/document.xml';if(!z.file(part))throw new Error('formato non riconosciuto');
   const r=compilaXml(await z.file(part).async('string'),odt,V);z.file(part,r.xml);
+  const html=`<!DOCTYPE html><meta charset="utf-8"><body style="font-family:'Century Gothic',Arial,sans-serif;font-size:13px;line-height:1.55;max-width:820px;margin:20px auto;padding:0 24px;color:#222">
+   <p style="background:#fff8e8;border:1px solid #e8d3a6;border-radius:6px;padding:6px 10px;font-size:12px">Anteprima del testo: <mark style="background:#cfe9c9">in verde</mark> i dati scritti da Cantieri, <span style="background:#f9d2cc">in rosso</span> gli spazi rimasti vuoti. L'impaginazione vera la vedi aprendo il file in Writer.</p>
+   ${r.righe.map(t=>'<p>'+esc(t).replace(/\u0001/g,'<mark style="background:#cfe9c9">').replace(/\u0002/g,'</mark>').replace(/([_]{3,}|[.…]{4,}|…{2,}|(?:\. ?){4,})/g,'<span style="background:#f9d2cc">$1</span>')+'</p>').join('')}</body>`;
+  const nomi={...Object.fromEntries(DATI_CAMPI),nomeCompleto:'Nome e cognome',sede:'Sede',luogoData:'Luogo e data',oggetto:'Oggetto',cig:'CIG',cup:'CUP',committente:'Committente',delegati:'Persone delegate'};
+  const vai=await anteprima({titolo:'Anteprima del modulo compilato',ok:'Salva la copia «_compilato»',no:'Annulla',
+    testa:`<p style="margin-top:0"><b>${esc(nome)}</b></p><p>Scritti <b>${r.fatti.length}</b> dati${r.vuoti?`, <span class="no">${r.vuoti} spazi vuoti</span> da completare a mano`:''}.</p><ul style="padding-left:18px;font-size:13px">${[...new Set(r.fatti)].map(k=>'<li>'+esc(nomi[k]||k)+'</li>').join('')}</ul><p class="mut" style="font-size:12px">Il modulo dell'ente resta com'è. Se un dato è sbagliato correggilo in Modelli offerta › Dati di Akanthos, o nella scheda del cantiere, e ricompila.</p>`,
+    files:[{nome:'Testo del modulo',blob:new Blob([html],{type:'text/html'}),nota:'anteprima'}]});
+  if(!vai)return null;
   const out=nome.replace(/(\.[^.]+)$/,'_compilato$1');const nn=await uniq(dir,out);
   await writeFile(dir,nn,await z.generateAsync({type:'uint8array',mimeType:odt?'application/vnd.oasis.opendocument.text':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'}));
   return {nome:nn,fatti:[...new Set(r.fatti)],vuoti:r.vuoti}}
@@ -1019,8 +1028,8 @@ async function boxModuli(c){const box=$('#modBox');if(!box)return;const base=awa
    ${orig.length?`<table class="aqt">${orig.map(n=>{const fatto=L.find(x=>x.startsWith(n.replace(/\.[^.]+$/,'')+'_compilato'));const ok=/\.(docx|odt)$/i.test(n);
      return `<tr><td>${esc(n)}</td><td>${fatto?`<span class="ok">fatto: ${esc(fatto)}</span>`:''}</td><td>${ok?`<button class="mComp" data-n="${esc(n)}">${fatto?'Ricompila':'Compila'}</button>`:/\.pdf$/i.test(n)?'<span class="mut">PDF: si compila a mano</span>':'<span class="mut">.doc: aprilo in Writer e fai File › Salva con nome › .odt nella stessa cartella, poi Compila</span>'}</td></tr>`}).join('')}</table>
      <p class="mut" style="font-size:12px;margin-bottom:0">La copia «_compilato» contiene i dati di Akanthos e del cantiere negli spazi che riconosce; il modulo dell'ente resta com'è. Aprila, controlla, completa e firma.</p>`:'<p class="mut">Nessun modulo.</p>'}<div id="modOut"></div>`;
-  box.querySelectorAll('.mComp').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await compilaModulo(c,dir,b.dataset.n);
-    const nomi=Object.fromEntries(DATI_CAMPI);toast('Compilato: '+r.nome);await boxModuli(c);
+  box.querySelectorAll('.mComp').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await compilaModulo(c,dir,b.dataset.n);if(!r){b.disabled=false;return}
+    const nomi={...Object.fromEntries(DATI_CAMPI),nomeCompleto:'Nome e cognome',sede:'Sede',luogoData:'Luogo e data',oggetto:'Oggetto',cig:'CIG',cup:'CUP',committente:'Committente',delegati:'Persone delegate'};toast('Compilato: '+r.nome);await boxModuli(c);
     $('#modOut').innerHTML=`<p><span class="ok">${esc(r.nome)}</span>: scritti ${r.fatti.length} dati (${r.fatti.map(k=>esc(nomi[k]||k)).join(', ')}). ${r.vuoti?`<b>${r.vuoti} spazi</b> non riconosciuti: completali a mano.`:''}</p>`}
     catch(e){toast('Non riesco a compilare: '+e.message);b.disabled=false}})}
 async function archivia(c,files,destName){const p=pathOf(c),d=await dirAt(root,p,true),auto=destName==='AUTO';const log=[],letti=[];
@@ -1093,6 +1102,15 @@ async function tPosta(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,
   $('#mMb').onclick=()=>{keep();save();location.href=`mailto:${encodeURIComponent($('#mt').value.trim()).replace(/%2C/gi,',').replace(/%40/g,'@')}?subject=${encodeURIComponent($('#ms').value)}&body=${encodeURIComponent($('#mb').value)}`};
   $('#mTb').onclick=async()=>{keep();save();const to=$('#mt').value.trim();if(!to)return toast('Indica il destinatario');if(!h)return toast('Prima crea la cartella del cantiere');
     const att=c._att||[];const sub=$('#ms').value.replace(/'/g,'’'),body=$('#mb').value,from=$('#mf').value;
+    const fl=[];let tot=0;for(const r of att){try{const parts=r.split('\\');let d=h;for(const x of parts.slice(0,-1))d=await d.getDirectoryHandle(x);const f=await (await d.getFileHandle(parts[parts.length-1])).getFile();tot+=f.size;
+        fl.push({nome:parts[parts.length-1],blob:/\.(pdf|png|jpe?g)$/i.test(f.name)?f:null,size:f.size,nota:parts.length>1?parts.slice(0,-1).join('\\'):''})}catch(e){fl.push({nome:r,err:'file non trovato'})}}
+    const manca=fl.filter(f=>f.err).length;
+    const okInvio=await anteprima({titolo:'Anteprima della mail',ok:'Prepara in Thunderbird',no:'Correggi',files:fl,
+      testa:`<table style="font-size:13px"><tr><td class="mut">Da</td><td><b>${esc(from)}</b>${/pec/.test(from)?' <span class="tag">PEC</span>':''}</td></tr><tr><td class="mut">A</td><td><b>${esc(to)}</b></td></tr><tr><td class="mut">Oggetto</td><td><b>${esc(sub)}</b></td></tr></table>
+       <div style="background:#fff;border:1px solid #e4d8c4;border-radius:8px;padding:8px 10px;margin-top:8px;white-space:pre-wrap;font-size:13px">${esc(body)}</div>
+       <p style="margin-bottom:0">${fl.length?`${fl.length} allegati, <b>${mb(tot)}</b>`:'<span class="wa">Nessun allegato</span>'}${manca?` · <span class="no">${manca} non trovati</span>`:''}${tot>30*1024*1024?'<br><span class="wa">Mail pesante: controlla il limite di dimensione della PEC.</span>':''}</p>
+       <p class="mut" style="font-size:12px">Clicca un allegato per vederlo. In Thunderbird premi tu Invia.</p>`});
+    if(!okInvio)return;
     const dn=`${oggi()} - ${safe(sub).slice(0,60)}`;const out=await (await (await h.getDirectoryHandle('CORRISPONDENZA',{create:true})).getDirectoryHandle('IN USCITA',{create:true})).getDirectoryHandle(dn,{create:true});
     const html=`<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:'Century Gothic',Arial,sans-serif;font-size:10pt">${esc(body).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1">$1</a>').replace(/\n/g,'<br>')}</body></html>`;
     await writeFile(out,'testo.html',html);
@@ -1186,7 +1204,7 @@ async function compilaTrasmissione(c,v,dest){const mod=await trovaModuloSabap(c)
   for(let i=1;i<=5;i++){try{const cb=f.getCheckBox('CheckBox'+i);i===+v.tipo?cb.check():cb.uncheck()}catch(e){}}
   f.updateFieldAppearances(font);}
   const nome=safe(`${c.consegna||consName(c)} - Lettera di trasmissione`)+'.pdf';
-  await writeFile(dest,nome,await pdf.save());return {nome,sigla:mod.sigla,link:!!link}}
+  return {nome,bytes:await pdf.save(),sigla:mod.sigla,link:!!(c.onedrive&&usaOneDrive(c))}}
 async function boxTras(c,ch){const box=$('#trasBox');if(!box)return;const A=await datiLoad();const v={...trasDef(c,A),...(c.tras&&c.tras.v||{})};
   const mod=await trovaModuloSabap(c);const tipi=['Verifica archeologica preventiva','Sondaggi/Trincee preventive','Controllo in corso d\'opera','Scavo archeologico','Altro'];
   box.innerHTML=`<h3 style="margin-top:0">Lettera di trasmissione (modulo SABAP)</h3>
@@ -1196,11 +1214,17 @@ async function boxTras(c,ch){const box=$('#trasBox');if(!box)return;const A=awai
     <div><label class="f" for="tr_tipo">Tipologia di indagine</label><select id="tr_tipo">${tipi.map((t,i)=>`<option value="${i+1}"${+v.tipo===i+1?' selected':''}>${t}</option>`).join('')}</select></div>
     <div><label class="f" for="tr_altro">Altro (specificare)</label><input id="tr_altro" data-k="altro" value="${esc(v.altro||'')}"></div></div>
    ${usaOneDrive(c)?`<p class="mut">Allegati: ${c.onedrive?'il collegamento OneDrive viene aggiunto da solo.':'quando incolli il collegamento OneDrive qui sotto, ricompila e viene aggiunto agli allegati.'}</p>`:''}
-   <div class="row"><button class="pr" id="trGo" ${ch&&mod&&mod.nome?'':'disabled'}>${c.tras&&c.tras.file?'Ricompila la lettera':'Compila la lettera (PDF)'}</button>${ch?'':'<span class="mut">Prima crea la cartella di consegna.</span>'}</div><div id="trOut"></div>`;
+   <div class="row"><button class="pr" id="trGo" ${ch&&mod&&mod.nome?'':'disabled'}>${c.tras&&c.tras.file?'Ricompila e vedi l\'anteprima':'Compila e vedi l\'anteprima'}</button>${ch?'':'<span class="mut">Prima crea la cartella di consegna.</span>'}</div><div id="trOut"></div>`;
   const leggi=()=>{const o={};box.querySelectorAll('[data-k]').forEach(i=>o[i.dataset.k]=i.value.trim());o.tipo=$('#tr_tipo').value;return o};
   box.querySelectorAll('input,select').forEach(i=>i.onchange=()=>{const o=leggi();c.tras={...(c.tras||{}),v:o};save();$('#trOgg').textContent=trasOggetto({...v,...o})});
   $('#trGo').onclick=async()=>{const o={...v,...leggi()};c.tras={...(c.tras||{}),v:leggi()};const b=$('#trGo');b.disabled=true;
-    try{const r=await compilaTrasmissione(c,o,ch);c.tras.file=r.nome;c.tras.conLink=r.link;save();toast('Lettera compilata: '+r.nome);tCons(c)}
+    try{const r=await compilaTrasmissione(c,o,ch);
+      let esiste=false;try{await ch.getFileHandle(r.nome);esiste=true}catch{}
+      const vai=await anteprima({titolo:'Anteprima della lettera di trasmissione',ok:esiste?'Salva (sostituisce la lettera di prima)':'Salva la lettera',no:'Correggi i campi',
+        testa:`<p style="margin-top:0">Controlla la lettera. Se va bene premi <b>Salva</b>: va nella cartella di consegna come<br><b>${esc(r.nome)}</b>.</p><p class="mut">Modulo SABAP ${esc(r.sigla)}. Firma e timbro li metti tu dopo.</p>`,
+        files:[{nome:r.nome,blob:new Blob([r.bytes],{type:'application/pdf'}),size:r.bytes.length}]});
+      if(!vai){b.disabled=false;return}
+      await writeFile(ch,r.nome,r.bytes);c.tras.file=r.nome;c.tras.conLink=r.link;save();toast('Lettera salvata: '+r.nome);tCons(c)}
     catch(e){$('#trOut').innerHTML=`<p class="no">Non riesco a compilare: ${esc(e.message)}</p>`;b.disabled=false}}}
 const PEC_SABAP=[[/Modena/,'sabap-mo@pec.cultura.gov.it'],[/Bologna/,'sabap-met-bo@pec.cultura.gov.it'],[/Ravenna/,'sabap-ra@pec.cultura.gov.it'],[/Parma/,'sabap-pr@pec.cultura.gov.it']];
 const usaOneDrive=c=>/Ravenna/.test(soprDi(c));
@@ -1375,6 +1399,25 @@ function paginaGuida(){if(cur)ultimoCur=cur;cur=null;const M=$('#main');
   M.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>vai(b.dataset.g));
   document.querySelectorAll('#list .it.sel,#list .it.on').forEach(x=>x.classList.remove('sel','on'))}
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='bGuida'){if(!root){pickRoot();return}paginaGuida()}});
+
+/* ---------- anteprima: vedi lettera e allegati prima di salvare o spedire ---------- */
+function anteprima({titolo,testa='',files=[],ok='Conferma',no='Annulla'}){return new Promise(res=>{
+  const urls=files.map(f=>f.blob?URL.createObjectURL(f.blob):null);
+  const box=document.createElement('div');box.id='apv';
+  box.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(30,15,10,.6);display:flex;align-items:stretch;justify-content:center;padding:18px';
+  const vis=i=>{const f=files[i],u=urls[i];const v=box.querySelector('#apvV');box.querySelectorAll('.apvF').forEach((b,k)=>b.classList.toggle('pr',k===i));
+    v.innerHTML=!f?'':!u?`<div class="mut" style="padding:20px">${f.err?'<span class="no">'+esc(f.err)+'</span>':'Anteprima non disponibile per questo tipo di file.'}</div>`
+      :/\.(png|jpe?g|webp|gif)$/i.test(f.nome)?`<img src="${u}" style="max-width:100%;max-height:100%;display:block;margin:auto">`:`<iframe src="${u}#view=FitH" style="width:100%;height:100%;border:0;background:#fff"></iframe>`};
+  box.innerHTML=`<div style="background:var(--bg,#f6f1ea);border-radius:12px;width:min(1400px,100%);display:flex;flex-direction:column;overflow:hidden">
+   <div style="padding:12px 16px;border-bottom:1px solid #e4d8c4;display:flex;gap:10px;align-items:center"><h2 style="margin:0;font-size:18px;flex:1">${titolo}</h2><button id="apvNo">${no}</button><button class="pr" id="apvOk">${ok}</button></div>
+   <div style="display:flex;flex:1;min-height:0">
+    <div style="width:340px;overflow:auto;padding:12px 14px;border-right:1px solid #e4d8c4">${testa}
+     ${files.length?`<h3 style="margin:10px 0 6px">${files.length>1?'Allegati':'Documento'}</h3>${files.map((f,i)=>`<button class="apvF" data-i="${i}" style="display:block;width:100%;text-align:left;margin:3px 0;white-space:normal">${f.err?'<span class="no">✗</span> ':''}${esc(f.nome)}<span class="mut" style="display:block;font-size:12px">${f.size!=null?mb(f.size):''}${f.nota?' · '+esc(f.nota):''}</span></button>`).join('')}`:''}</div>
+    <div id="apvV" style="flex:1;min-width:0;background:#ddd"></div></div></div>`;
+  document.body.appendChild(box);box.querySelectorAll('.apvF').forEach(b=>b.onclick=()=>vis(+b.dataset.i));if(files.length)vis(0);
+  const fine=v=>{urls.forEach(u=>u&&URL.revokeObjectURL(u));box.remove();res(v)};
+  box.querySelector('#apvOk').onclick=()=>fine(true);box.querySelector('#apvNo').onclick=()=>fine(false);
+  document.addEventListener('keydown',function k(e){if(e.key==='Escape'&&document.getElementById('apv')){document.removeEventListener('keydown',k);fine(false)}})})}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3200)}
 
 /* ---------- avvio ---------- */
