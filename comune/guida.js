@@ -40,7 +40,7 @@ const css=`#akG{position:fixed;right:12px;bottom:12px;z-index:2147483000;font-fa
 #akG .t{display:flex;gap:6px;margin-bottom:8px}#akG .t button{flex:1;padding:6px;border:1px solid #c9a14a;background:#fff;border-radius:6px;cursor:pointer;font:600 13px 'Century Gothic',sans-serif;color:#4A1C14}#akG .t button.s{background:#c9a14a;color:#fff}
 #akG .ap{display:block;padding:6px 8px;margin:3px 0;border:1px solid #eee;border-radius:6px;text-decoration:none;color:#222}#akG a.ap:hover{background:#fff8e8}#akG .ap b{color:#4A1C14}#akG .ap span{display:block;font-size:12px;color:#666}
 #akG .ap.qui{border-color:#c9a14a;background:#fff8e8}#akG .f{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #eee;margin-top:8px;padding-top:6px;font-size:12px;color:#666}#akG .f button{font:12px 'Century Gothic',sans-serif;border:1px solid #ccc;background:#fff;border-radius:5px;padding:3px 7px;cursor:pointer}
-@media print{#akG{display:none!important}}`;
+html.campo #akG{bottom:96px}@media (max-width:720px){#akG{bottom:96px;right:8px}}@media print{#akG{display:none!important}}`;
 function testo(){const t=T[app]||{};let k='';try{k=window.AK_PAGINA?window.AK_PAGINA():''}catch(e){}return (t._||'')+(k&&t[k]?t[k]:'')}
 function elenco(){return APPS.map(a=>a.url?`<a class="ap${a.id===app?' qui':''}" href="${a.url}" target="_blank" rel="noopener"><b>${a.nome}</b>${a.id===app?' (sei qui)':''}<span>${a.cosa} · ${a.dove}</span></a>`:`<div class="ap"><b>${a.nome}</b><span>${a.cosa}</span></div>`).join('')}
 let box,vista='aiuto';
@@ -55,7 +55,7 @@ function monta(){if(document.getElementById('akG'))return;const st=document.crea
  box=document.createElement('div');box.id='akG';if(!on)box.classList.add('off');box.innerHTML='<button class="b" title="Aiuto e altre app Akanthos" aria-label="Aiuto e altre app">?</button>';
  document.body.appendChild(box);box.querySelector('.b').onclick=()=>apri(false);
  /* assistente acceso: alla prima apertura del giorno mostra la spiegazione */
- let k='ak-guida-visto-'+app,oggi=new Date().toISOString().slice(0,10);try{if(on&&app!=='cantieri'&&localStorage.getItem(k)!==oggi){localStorage.setItem(k,oggi);apri(true)}}catch(e){}}
+ let k='ak-guida-visto-'+app,oggi=new Date().toISOString().slice(0,10);try{if(on&&app!=='cantieri'&&innerWidth>800&&localStorage.getItem(k)!==oggi){localStorage.setItem(k,oggi);apri(true)}}catch(e){}}
 window.akGuida={apri:()=>apri(true),aggiorna:()=>{if(box&&box.querySelector('.p'))disegna()},APPS};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',monta);else monta();
 })();
