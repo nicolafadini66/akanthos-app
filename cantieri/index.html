@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 28 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 29 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bMod">Modelli offerta</button>
   <button id="bNew">+ Nuovo cantiere</button>
@@ -544,7 +544,10 @@ const AIUTO={
   <p><b>Moduli da compilare</b> (riquadro sotto la posta in arrivo): per ogni modulo .docx o .odt in AFFIDAMENTO\\DA COMPILARE premi <b>Compila</b>. Cantieri crea accanto una copia «_compilato» con i dati di Akanthos, del legale rappresentante, del conto dedicato e del cantiere (oggetto, CIG, CUP, luogo e data) negli spazi che riconosce; il modulo dell'ente resta com'è. Ti dice quanti spazi ha lasciato vuoti: aprila in Writer, completa, firma.</p>
   <ul><li>I dati fissi si inseriscono una volta in <b>Modelli offerta › Dati di Akanthos per i moduli</b> e restano solo su E:.</li><li>Un modulo .doc va prima salvato come .odt da Writer; i PDF si compilano a mano.</li><li>Le persone delegate sul conto (Modelli offerta › Dati di Akanthos) vanno nelle righe «sig. …» del conto dedicato; il secondo conto resta da scrivere a mano.</li></ul>`},
  'tab:cart':{t:'Scheda Cartelle',h:`<p>Crea e controlla le <b>cartelle standard</b> del cantiere su E: (AFFIDAMENTO, SOPRINTENDENZA, OFFERTA E CONTRATTO, FOTO, SCHEDE US, SEZIONI, REPORT…). Usala all'avvio del cantiere e quando cambi «chi lo segue» (la cartella va in 00_RELAZIONI FADINI o in LAVORI dell'anno).</p>`},
- 'tab:cons':{t:'Scheda Consegna Soprintendenza',h:`<p>Prepara la <b>cartella di consegna</b> per la SABAP: relazione, schede, foto, tavole, report ARCHEODB e lettera di trasmissione, divisi in sottocartelle. Poi la carichi su OneDrive e mandi la PEC al protocollo dalla scheda <b>Posta</b> (tipo «Consegna relazione»).</p>`},
+ 'tab:cons':{t:'Scheda Consegna Soprintendenza',h:`<p>Prepara la <b>cartella di consegna</b> («… - RELAZIONE») per la SABAP: relazione, schede, foto, tavole, divisi in sottocartelle.</p>
+  <ul><li><b>Lettera di trasmissione</b>: Cantieri compila il modulo editabile della Soprintendenza (Allegato 2) con i dati del cantiere; controlla i campi, premi Compila. Firma e timbro li metti tu.</li>
+  <li><b>OneDrive</b>: carica la cartella (o falla copiare da Cantieri nella cartella OneDrive del PC), copia il collegamento di condivisione e incollalo: ricompila la lettera e il link finisce tra gli allegati.</li>
+  <li><b>PEC di consegna</b>: prepara in Thunderbird la PEC alla Soprintendenza con lettera, relazione PDF e report ARCHEODB. L'invio lo fai tu.</li></ul>`},
  'tab:nas':{t:'Scheda Copia su NAS',h:`<p>Copia subito questo cantiere sul NAS, senza aspettare la sincronizzazione automatica (che parte comunque ogni 2 ore). Dal NAS non si cancella mai niente.</p>`},
  'tab:pass':{t:'Dati per il socio',h:`<p>Il cantiere lo segue un socio: qui raccogli i dati e i documenti da passargli in una cartella sola. Dei cantieri dei soci non serve tenere altro.</p>`},
  rubrica:{t:'Rubrica',h:`<p>I contatti di committenti, RUP, funzionari della Soprintendenza e colleghi. Servono per «alla c.a.» nelle offerte e per i destinatari nella scheda Posta.</p>`}};
@@ -1136,6 +1139,61 @@ $('#bRub').onclick=async()=>{if(!root)return pickRoot();const R0=JSON.parse(JSON
   if(!ok)return;D.rubrica=window.__rub||[];save();toast('Rubrica salvata');renderMain()};
 
 /* ---------- consegna Soprintendenza ---------- */
+/* ---------- lettera di trasmissione SABAP (Allegato 2): si compila il modulo editabile della Soprintendenza ---------- */
+const PROV_C={cesena:'FC','forlì':'FC',forli:'FC',forlimpopoli:'FC',cesenatico:'FC',sarsina:'FC','mercato saraceno':'FC','savignano sul rubicone':'FC',gambettola:'FC',bertinoro:'FC',meldola:'FC',predappio:'FC','san mauro pascoli':'FC',calisese:'FC',
+ rimini:'RN',cattolica:'RN',riccione:'RN','bellaria-igea marina':'RN',bellaria:'RN',misano:'RN','misano adriatico':'RN',santarcangelo:'RN','santarcangelo di romagna':'RN',coriano:'RN',
+ ravenna:'RA',lugo:'RA',faenza:'RA',bagnacavallo:'RA',cervia:'RA',russi:'RA',ferrara:'FE',cento:'FE',comacchio:'FE',argenta:'FE',bologna:'BO',imola:'BO',modena:'MO',carpi:'MO','reggio emilia':'RE',tredozio:'FC'};
+const SABAP_MOD=[[/Modena/,/^sabap\s*mo[_ ]/i,'MO'],[/Bologna/,/^sabap\s*met\s*-?\s*bo[_ ]/i,'MET BO'],[/Ravenna/,/^sabap\s*ra[_ ]/i,'RA'],[/Parma/,/^sabap\s*pr[_ ]/i,'PR']];
+let PDFLIB=null;
+function pdfLib(){if(PDFLIB)return PDFLIB;PDFLIB=new Promise((ok,ko)=>{if(window.PDFLib)return ok(window.PDFLib);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';s.onload=()=>ok(window.PDFLib);s.onerror=()=>{PDFLIB=null;ko(new Error('non riesco a caricare pdf-lib: serve la rete'))};document.head.appendChild(s)});return PDFLIB}
+function trasDef(c,A){const sopr=soprDi(c);const t=(c.tipo||'').toLowerCase();
+  const loc=String(c.localita||'').split(/\s[–-]\s|,/)[0].trim();const lw=loc.toLowerCase();
+  let comune=loc,frazione='';if(lw==='calisese'){comune='Cesena';frazione='Calisese'}
+  const ind=String(c.indirizzo||'').replace(new RegExp('\\s*[-–,]?\\s*'+loc.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'.*$','i'),'').trim();
+  const mv=ind.match(/^(.*?)[,\s]+(n\.?\s*)?(\d+[a-z]?(\/\d+)?)$/i);
+  const via=mv?mv[1].trim():ind,civ=mv?mv[3]:'';
+  const tipoN=/sondagg|trincee/.test(t)?2:/corso d|controllo|sorvegl/.test(t)?3:/scavo/.test(t)?4:/verifica|vpia|preventiv/.test(t)?1:5;
+  const resp=c.chi==='FADINI'?'Dott. Nicola Fadini':'';
+  return {comune,prov:PROV_C[comune.toLowerCase()]||'',frazione,via,civ,occasione:c.progetto||c.oggettoAff||c.nome||'',committente:c.committente||'',emailComm:c.email||'',
+   ditta:'',emailDitta:'',dl:'',dal:fd(c.dInizio||''),al:fd(c.dFine||''),societa:A.ragione||'AKANTHOS S.R.L.',resp,tel:A.cell||A.tel||'',emailResp:A.pec||'',
+   tipo:tipoN,altro:tipoN===5?(TIPO_OGG[c.tipo]||c.tipo||''):'',prot:'',protDel:'',
+   all1:'Relazione archeologica (PDF)',all2:'Report ARCHEODB',all3:'Documentazione fotografica, grafica, schede ed elenchi',all4:'',luogo:(A.luogo||A.sedeComune||'Cesena')}}
+function trasOggetto(v){const prov=v.prov?` (${v.prov})`:'';return [v.comune+prov,v.frazione,[v.via,v.civ].filter(Boolean).join(' '),].filter(Boolean).join(', ')+' – '+(v.occasione||'')+' – '+(v.committente||'')}
+const TRAS_CAMPI=[['comune','Comune'],['prov','Prov.'],['frazione','Località / frazione'],['via','Via / piazza'],['civ','n.'],['occasione','Occasione dei lavori (opera)'],['committente','Committenza'],['emailComm','E-mail/PEC committenza'],
+ ['ditta','Ditta esecutrice opere civili'],['emailDitta','E-mail/PEC ditta'],['dl','Direzione lavori'],['dal','Attività dal'],['al','al'],['societa','Società archeologica'],['resp','Responsabile dell\'intervento'],['tel','Tel.'],['emailResp','E-mail/PEC responsabile'],
+ ['prot','Nota prescrittiva SABAP: prot. n.'],['protDel','del'],['all1','Allegato 1'],['all2','Allegato 2'],['all3','Allegato 3'],['all4','Allegato 4'],['luogo','Luogo']];
+async function trovaModuloSabap(c){const s=soprDi(c);const m=SABAP_MOD.find(x=>x[0].test(s));if(!m)return null;
+  for(const dir of [root,await tryDir(root,'DOCUMENTI GARE')].filter(Boolean))for await(const [n,e] of dir.entries())if(e.kind==='file'&&m[1].test(n)&&/\.pdf$/i.test(n))return {dir,nome:n,sigla:m[2]};
+  return {sigla:m[2]}}
+async function compilaTrasmissione(c,v,dest){const mod=await trovaModuloSabap(c);if(!mod||!mod.nome)throw new Error(`manca il modulo della ${mod?'SABAP '+mod.sigla:'Soprintendenza'} in AKANTHOS (nome che inizia con «Sabap ${mod?mod.sigla:'…'}_»)`);
+  const L=await pdfLib();const by=await (await (await mod.dir.getFileHandle(mod.nome)).getFile()).arrayBuffer();
+  const pdf=await L.PDFDocument.load(by);const f=pdf.getForm();const font=await pdf.embedFont(L.StandardFonts.Helvetica);
+  const link=c.onedrive?'Documentazione completa su OneDrive: '+c.onedrive:'';
+  const all=[v.all1,v.all2,v.all3,v.all4].filter(Boolean);if(link)all.push(link);while(all.length<4)all.push('');if(all.length>4){all[3]=all.slice(3).join(' – ')}
+  const T=[trasOggetto(v),v.comune,v.prov,v.frazione,v.via,v.civ,v.occasione,v.committente,v.emailComm,v.ditta,v.emailDitta,v.dl,v.dal,v.al,v.societa,v.resp,v.tel,v.emailResp,v.altro,v.prot,v.protDel,all[0],all[1],all[2],all[3],v.luogo+', '+new Date().toLocaleDateString('it-IT')];
+  T.forEach((x,i)=>{try{const tf=f.getTextField('Text'+(i+1));tf.setText(String(x||''));if(String(x||'').length>(i===0||i===6?150:60))tf.setFontSize(7)}catch(e){}});
+  for(let i=1;i<=5;i++){try{const cb=f.getCheckBox('CheckBox'+i);i===+v.tipo?cb.check():cb.uncheck()}catch(e){}}
+  f.updateFieldAppearances(font);
+  const nome=safe(`${c.consegna||consName(c)} - Lettera di trasmissione`)+'.pdf';
+  await writeFile(dest,nome,await pdf.save());return {nome,sigla:mod.sigla,link:!!link}}
+async function boxTras(c,ch){const box=$('#trasBox');if(!box)return;const A=await datiLoad();const v={...trasDef(c,A),...(c.tras&&c.tras.v||{})};
+  const mod=await trovaModuloSabap(c);const tipi=['Verifica archeologica preventiva','Sondaggi/Trincee preventive','Controllo in corso d\'opera','Scavo archeologico','Altro'];
+  box.innerHTML=`<h3 style="margin-top:0">Lettera di trasmissione (modulo SABAP)</h3>
+   <p class="mut" style="margin-top:0">${mod&&mod.nome?`Modulo: <b>${esc(mod.nome)}</b>. `:`<span class="no">Manca il modulo della ${mod?'SABAP '+esc(mod.sigla):'Soprintendenza'}</span>: mettilo in AKANTHOS con il nome che inizia con «Sabap ${mod?esc(mod.sigla):'…'}_». `}Controlla e completa i campi; si salvano nel cantiere. Il PDF resta modificabile: firma e timbro li metti tu.</p>
+   <p style="margin:4px 0"><b>Oggetto:</b> <span id="trOgg">${esc(trasOggetto(v))}</span></p>
+   <div class="grid">${TRAS_CAMPI.map(([k,l])=>`<div${/occasione|all[1-4]/.test(k)?' style="grid-column:1/-1"':''}><label class="f" for="tr_${k}">${l}</label><input id="tr_${k}" data-k="${k}" value="${esc(v[k]||'')}"></div>`).join('')}
+    <div><label class="f" for="tr_tipo">Tipologia di indagine</label><select id="tr_tipo">${tipi.map((t,i)=>`<option value="${i+1}"${+v.tipo===i+1?' selected':''}>${t}</option>`).join('')}</select></div>
+    <div><label class="f" for="tr_altro">Altro (specificare)</label><input id="tr_altro" data-k="altro" value="${esc(v.altro||'')}"></div></div>
+   <p class="mut">Allegati: ${c.onedrive?'il collegamento OneDrive viene aggiunto da solo.':'quando incolli il collegamento OneDrive qui sotto, ricompila e viene aggiunto agli allegati.'}</p>
+   <div class="row"><button class="pr" id="trGo" ${ch&&mod&&mod.nome?'':'disabled'}>${c.tras&&c.tras.file?'Ricompila la lettera':'Compila la lettera (PDF)'}</button>${ch?'':'<span class="mut">Prima crea la cartella di consegna.</span>'}</div><div id="trOut"></div>`;
+  const leggi=()=>{const o={};box.querySelectorAll('[data-k]').forEach(i=>o[i.dataset.k]=i.value.trim());o.tipo=$('#tr_tipo').value;return o};
+  box.querySelectorAll('input,select').forEach(i=>i.onchange=()=>{const o=leggi();c.tras={...(c.tras||{}),v:o};save();$('#trOgg').textContent=trasOggetto({...v,...o})});
+  $('#trGo').onclick=async()=>{const o={...v,...leggi()};c.tras={...(c.tras||{}),v:leggi()};const b=$('#trGo');b.disabled=true;
+    try{const r=await compilaTrasmissione(c,o,ch);c.tras.file=r.nome;c.tras.conLink=r.link;save();toast('Lettera compilata: '+r.nome);tCons(c)}
+    catch(e){$('#trOut').innerHTML=`<p class="no">Non riesco a compilare: ${esc(e.message)}</p>`;b.disabled=false}}}
+const PEC_SABAP=[[/Modena/,'sabap-mo@pec.cultura.gov.it'],[/Bologna/,'sabap-met-bo@pec.cultura.gov.it'],[/Ravenna/,'sabap-ra@pec.cultura.gov.it'],[/Parma/,'sabap-pr@pec.cultura.gov.it']];
+const pecSabap=c=>{const s=soprDi(c);const m=PEC_SABAP.find(x=>x[0].test(s));return m?m[1]:''};
+let odH=null;hGet('onedrive').then(h=>{odH=h||null}).catch(()=>{});
 async function tCons(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p);
   if(!h){$('#tb').innerHTML='<div class="card"><p>Prima crea o collega la cartella del cantiere nella scheda «Cartelle».</p></div>';return}
   const cn=c.consegna||consName(c),ch=await tryDir(h,cn);
@@ -1143,14 +1201,32 @@ async function tCons(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p
    <div class="grid" style="margin-top:8px"><div><label class="f" for="cnn">Nome</label><input id="cnn" value="${esc(cn)}"></div></div>
    <div class="row" style="margin-top:10px"><button class="pr" id="cmk">${ch?'Aggiungi le sottocartelle mancanti':'Crea la cartella di consegna'}</button><button id="cpy" ${ch?'':'disabled'}>Copia file nella consegna…</button></div>
    <p class="mut">Modello: Calisese via Malanotte. I file vengono sempre copiati, mai spostati o cancellati.</p></div>
+   <div class="card" id="trasBox"><h3 style="margin-top:0">Lettera di trasmissione (modulo SABAP)</h3><p class="mut" style="margin:0">Leggo i dati…</p></div>
+   <div class="card"><h3 style="margin-top:0">OneDrive</h3><p style="margin-top:0">Carica la cartella di consegna sul tuo OneDrive (fadini66@live.com): apri <a href="https://onedrive.live.com" target="_blank" rel="noopener">onedrive.live.com</a>, trascina la cartella, poi tasto destro → <b>Condividi</b> → <b>Copia collegamento</b> (chiunque abbia il link può visualizzare). Incolla qui il collegamento e premi <b>Ricompila</b> nella lettera: finisce tra gli allegati.</p>
+    <div class="row">${ch?`<button id="odCp">${odH?'Copia la cartella su OneDrive':'Collega la cartella OneDrive del PC'}</button>`:''}<span class="mut">${odH?'OneDrive del PC: <b>'+esc(odH.name)+'</b> (la carica da solo)':'Se sul PC c\'è l\'app OneDrive, collega la sua cartella una volta: Cantieri ci copia la consegna e OneDrive la carica da solo.'}</span></div><div id="odOut" class="mut"></div>
+    <div class="grid"><div style="grid-column:1/-1"><label class="f" for="odl">Collegamento OneDrive</label><input id="odl" value="${esc(c.onedrive||'')}" placeholder="https://1drv.ms/…"></div></div></div>
+   <div class="card"><h3 style="margin-top:0">PEC di consegna</h3><p style="margin-top:0">Alla PEC della Soprintendenza (${esc(pecSabap(c)||'da scegliere')}), da akanthos@pec.akanthos.it, con allegati la <b>lettera di trasmissione</b>, la <b>relazione in PDF</b> e il <b>report ARCHEODB</b>. Si apre in Thunderbird: controlli e premi tu Invia.</p>
+    <div class="row"><button class="pr" id="pecGo" ${ch?'':'disabled'}>Prepara la PEC di consegna</button></div></div>
    <div class="card"><h3 style="margin-top:0">Controllo prima dell'invio</h3><div id="chk" class="mut">${ch?'Controllo…':'La cartella di consegna non c\'è ancora.'}</div></div>`;
   $('#cnn').onchange=e=>{c.consegna=e.target.value.trim().replace(/[\\/:*?"<>|]/g,'');save();tCons(c)};
   $('#cmk').onclick=async()=>{const d=await h.getDirectoryHandle(cn,{create:true});for(const s of SUB_C)await d.getDirectoryHandle(s,{create:true});c.consegna=cn;save();toast('Cartella di consegna pronta');tCons(c)};
   $('#cpy').onclick=()=>copyInto(ch,SUB_C,()=>tCons(c));
+  $('#odl').onchange=e=>{c.onedrive=e.target.value.trim();save();toast(c.onedrive?'Collegamento salvato: ricompila la lettera':'Collegamento tolto')};
+  boxTras(c,ch);
+  if($('#odCp'))$('#odCp').onclick=async()=>{
+    if(!odH||!await perm(odH,true)){try{odH=await showDirectoryPicker({id:'akOD',mode:'readwrite'});await hSet('onedrive',odH)}catch(e){return}toast('Cartella OneDrive collegata: '+odH.name);return tCons(c)}
+    const out=$('#odOut');out.innerHTML='<progress></progress>';const st={copied:0,same:0,diff:[],bytes:0,err:[]};
+    try{await mirror(ch,await odH.getDirectoryHandle(cn,{create:true}),'',st,()=>{out.textContent=`${st.copied} copiati · ${mb(st.bytes)}`})}catch(e){st.err.push(e.message)}
+    out.innerHTML=`<span class="ok">${st.copied} file copiati in OneDrive\\${esc(cn)}</span> (${mb(st.bytes)}), ${st.same} già presenti.${st.diff.length?` <span class="wa">${st.diff.length} diversi lasciati com'erano.</span>`:''}${st.err.length?` <span class="no">${st.err.length} errori.</span>`:''}<br>Quando OneDrive ha finito di caricare: tasto destro sulla cartella → <b>Condividi</b> → <b>Copia collegamento</b>, e incollalo qui sotto.`};
+  $('#pecGo').onclick=async()=>{const fs=[];for await(const [n,e] of ch.entries())if(e.kind==='file')fs.push(n);
+    const pick=re=>fs.filter(n=>re.test(n));const att=[...pick(/trasmission/i),...pick(/relazione.*\.pdf$/i).filter(n=>!/trasmission/i.test(n)),...pick(/archeodb/i)].map(n=>cn+'\\'+n);
+    const manca=[!pick(/trasmission/i).length&&'lettera di trasmissione',!pick(/relazione.*\.pdf$/i).filter(n=>!/trasmission/i.test(n)).length&&'relazione PDF',!pick(/archeodb/i).length&&'report ARCHEODB'].filter(Boolean);
+    if(manca.length&&!await ask2('Manca qualcosa',`<p>Nella cartella di consegna non trovo: <b>${manca.join(', ')}</b>.</p><p>Preparo lo stesso la PEC?</p>`))return;
+    c._mk='consegna';c._mf='akanthos@pec.akanthos.it';c._mt=pecSabap(c)||c._mt||'';c._att=att;save();tab='posta';renderMain();toast('PEC di consegna pronta: controlla e premi «Prepara in Thunderbird»')};
   if(!ch)return;
   const files=[];for await(const [n,e] of ch.entries())if(e.kind==='file')files.push(n);
   const has=re=>files.some(n=>re.test(n));
-  const items=[['Relazione in PDF',has(/relazione.*\.pdf$/i)],['Lettera di trasmissione',has(/trasmission/i)]];
+  const items=[['Relazione in PDF',files.some(n=>/relazione.*\.pdf$/i.test(n)&&!/trasmission/i.test(n))],['Lettera di trasmissione',has(/trasmission/i)],['Collegamento OneDrive nella lettera',!!c.onedrive&&!!(c.tras&&c.tras.conLink)],['Report ARCHEODB',has(/archeodb/i)]];
   for(const s of SUB_C){const d=await tryDir(ch,s);const k=d?await count(d):{f:0};items.push([s,k.f>0,k.f])}
   const tot=await count(ch);
   $('#chk').innerHTML=`<table><tbody>${items.map(([t,ok,n])=>`<tr><td>${esc(t)}</td><td>${ok?`<span class="ok">✓</span> ${n!=null?n+' file':''}`:(t==='MATRIX'||t==='IMMAGINI'?'<span class="mut">vuota (facoltativa)</span>':'<span class="no">manca</span>')}</td></tr>`).join('')}</tbody></table>
