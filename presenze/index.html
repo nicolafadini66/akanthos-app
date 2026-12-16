@@ -190,7 +190,7 @@ th.cat,td.cat{background:var(--cb)} th.cat{color:var(--cc);border-bottom:3px sol
 
 <div class="wrap">
   <header class="top">
-    <div class="brand">Presenze cantiere<small>Akanthos · versione 6 · <button type="button" class="linkbtn" id="vers" data-act="versione">Versione completa</button></small></div>
+    <div class="brand">Presenze cantiere<small>Akanthos · versione 7 · <button type="button" class="linkbtn" id="vers" data-act="versione">Versione completa</button></small></div>
     <div class="sync" id="sync"><span class="dot"></span><span>Collegamento…</span></div>
   </header>
   <nav class="tabs" id="tabs"></nav>
@@ -443,7 +443,8 @@ function renderTabs() {
   $("#vers").textContent = isCampo() ? "Versione completa" : "Versione campo";
   $("#tabs").innerHTML = tv.map(([k, l]) => `<button type="button" data-tab="${k}" aria-current="${S.tab === k}">${ICONS[k]}<span>${l}</span></button>`).join("");
 }
-function go(tab) { S.tab = tab; try { localStorage.setItem("presenze-tab", tab); } catch {} render(); window.scrollTo(0, 0); }
+function go(tab) { S.tab = tab; try { localStorage.setItem("presenze-tab", tab); } catch {} render(); window.scrollTo(0, 0); if (window.akGuida) akGuida.aggiorna(); }
+window.AK_APP = "presenze"; window.AK_PAGINA = () => S.tab === "giornata" || S.tab === "impostazioni" ? S.tab : "completa";
 
 function render() {
   if (!tabsVisibili().some(([k]) => k === S.tab)) S.tab = "giornata";
@@ -1694,4 +1695,5 @@ render();
 
 <div style="position:fixed;left:8px;bottom:4px;font:10px/1.2 'Century Gothic',Arial,sans-serif;color:#7d5f57;opacity:.75;pointer-events:none;z-index:40">© 2026 Nicola Fadini – Tutti i diritti riservati</div>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<script src="../comune/guida.js"></script>
 </body></html>

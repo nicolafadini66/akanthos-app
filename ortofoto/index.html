@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Scarica ortofoto nadirale per Rhino</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Segoe UI, Arial, sans-serif; color: #222; background: #f4f2ee; }
+  header { background: #5a3e2b; color: #fff; padding: 10px 16px; font-size: 18px; font-weight: 600; }
+  header small { font-weight: 400; opacity: .8; margin-left: 8px; }
+  #wrap { display: flex; height: calc(100vh - 44px); }
+  aside { width: 380px; padding: 12px 14px; overflow-y: auto; background: #fff; border-right: 1px solid #ddd; }
+  #map { flex: 1; }
+  h3 { margin: 14px 0 6px; font-size: 14px; color: #5a3e2b; text-transform: uppercase; letter-spacing: .03em; }
+  label { display: block; font-size: 13px; margin: 6px 0 2px; }
+  input, select, button { font: inherit; font-size: 14px; }
+  input[type=text], input[type=number], select { width: 100%; padding: 6px; border: 1px solid #bbb; border-radius: 4px; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  button { padding: 8px 10px; border: 0; border-radius: 4px; background: #5a3e2b; color: #fff; cursor: pointer; }
+  button.sec { background: #e7dfd6; color: #333; }
+  button:hover { filter: brightness(1.1); }
+  .coords { font-family: Consolas, monospace; font-size: 15px; background: #f7f3ee; border: 1px solid #e0d6cb; border-radius: 4px; padding: 8px; }
+  .coords div { display: flex; justify-content: space-between; align-items: center; margin: 3px 0; }
+  .coords button { padding: 2px 8px; font-size: 12px; }
+  #preview { width: 100%; margin-top: 8px; border: 1px solid #ccc; display: none; }
+  #msg { font-size: 13px; margin-top: 6px; min-height: 18px; }
+  .ok { color: #2e7d32; } .err { color: #b71c1c; }
+  .help { font-size: 13px; line-height: 1.45; background: #faf8f5; border-left: 3px solid #5a3e2b; padding: 8px 10px; }
+  .help code { background: #eee; padding: 0 3px; }
+  details summary { cursor: pointer; font-size: 13px; color: #5a3e2b; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>Scarica ortofoto nadirale → Rhino <small>Akanthos</small></header>
+<div id="wrap">
+<aside>
+  <h3>1 · Trova la zona</h3>
+  <div class="row">
+    <input type="text" id="q" value="Piazza Monte Grappa, Forlì">
+    <button id="btnCerca" style="flex:0 0 auto">Cerca</button>
+  </div>
+  <div style="font-size:12px;color:#666;margin-top:4px">Sposta la mappa: il riquadro rosso resta al centro ed è l'area che verrà scaricata.</div>
+
+  <h3>2 · Area e dettaglio</h3>
+  <div class="row">
+    <div><label>Larghezza (m)</label><input type="number" id="w" value="300" min="20" step="10"></div>
+    <div><label>Altezza (m)</label><input type="number" id="h" value="200" min="20" step="10"></div>
+  </div>
+  <label>Risoluzione</label>
+  <select id="res">
+    <option value="5" selected>20 cm/pixel (nativa ortofoto RER)</option>
+    <option value="10">10 cm/pixel (più grande, non più dettagliata)</option>
+    <option value="2.5">40 cm/pixel (file leggero)</option>
+  </select>
+  <label>Fonte immagine</label>
+  <select id="src">
+    <option value="rer" selected>Ortofoto Regione Emilia-Romagna 2022</option>
+    <option value="esri">Esri World Imagery (satellitare, più recente in alcune zone)</option>
+  </select>
+
+  <h3>3 · Coordinate per Rhino (ETRS89 / UTM 32N)</h3>
+  <div class="coords">
+    <div><span>Primo angolo (Ovest,Sud):</span></div>
+    <div><b id="cWS">–</b><button class="sec" data-copy="cWS">copia</button></div>
+    <div><span>Secondo angolo (Est,Nord):</span></div>
+    <div><b id="cEN">–</b><button class="sec" data-copy="cEN">copia</button></div>
+  </div>
+  <details>
+    <summary>Lavori con un'origine locale spostata?</summary>
+    <label><input type="checkbox" id="useOff"> Sottrai origine</label>
+    <div class="row">
+      <div><label>X0</label><input type="number" id="x0" value="0"></div>
+      <div><label>Y0</label><input type="number" id="y0" value="0"></div>
+    </div>
+  </details>
+
+  <h3>4 · Scarica</h3>
+  <div class="row">
+    <button id="btnGen">Genera e scarica JPG</button>
+    <button id="btnJgw" class="sec">World file (.jgw)</button>
+  </div>
+  <div id="msg"></div>
+  <img id="preview" alt="anteprima">
+
+  <h3>In Rhino 7</h3>
+  <div class="help">
+    1. Comando <code>_Picture</code> → scegli il JPG scaricato.<br>
+    2. Al primo angolo digita le coordinate <b>Ovest,Sud</b> → Invio.<br>
+    3. Al secondo angolo digita <b>Est,Nord</b> → Invio.<br>
+    L'immagine è in posizione e in scala 1:1 in metri. Poi <code>_Lock</code> per bloccarla.
+  </div>
+
+  <details>
+    <summary>Impostazioni avanzate servizio RER</summary>
+    <label>Indirizzo WMS</label>
+    <input type="text" id="wmsUrl" value="https://servizigis.regione.emilia-romagna.it/wms/rer2022_rgb">
+    <label>Nome layer (lascia vuoto: lo trova da solo)</label>
+    <input type="text" id="layer" value="">
+    <button class="sec" style="margin-top:6px" onclick="window.open(document.getElementById('wmsUrl').value.trim()+'?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities')">Apri l'elenco dei layer del servizio</button>
+    <div style="font-size:12px;color:#666;margin-top:4px">Nell'elenco cerca i testi tra &lt;Name&gt; e &lt;/Name&gt;. Se esce una nuova edizione delle ortofoto, sostituisci qui l'indirizzo preso dal geoportale regionale.</div>
+  </details>
+  <p style="font-size:11px;color:#888;margin-top:16px">Fonti: Regione Emilia-Romagna – Ortofoto RER 2022; Esri World Imagery (Esri, Maxar, Earthstar Geographics). Nelle relazioni cita la fonte dell'immagine.</p>
+</aside>
+<div id="map"></div>
+</div>
+
+<script>
+proj4.defs("EPSG:25832", "+proj=utm +zone=32 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs");
+const toUTM = (lat, lon) => proj4("EPSG:4326", "EPSG:25832", [lon, lat]);
+const toLL  = (x, y) => { const p = proj4("EPSG:25832", "EPSG:4326", [x, y]); return [p[1], p[0]]; };
+const $ = id => document.getElementById(id);
+
+const map = L.map('map', { zoomControl: true }).setView([44.2225, 12.0411], 18);
+const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 20, maxNativeZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' }).addTo(map);
+const strade = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 20, maxNativeZoom: 19 }).addTo(map);
+const nomi = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 20, maxNativeZoom: 19 }).addTo(map);
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© OpenStreetMap' });
+L.control.layers({ 'Satellite': esri, 'Stradario OSM': osm }, { 'Nomi strade': strade, 'Toponimi': nomi }).addTo(map);
+
+const rect = L.polygon([], { color: '#e53935', weight: 2, fill: false, dashArray: '6 4' }).addTo(map);
+let box = null;
+
+function computeBox() {
+  const c = map.getCenter();
+  const [cx, cy] = toUTM(c.lat, c.lng);
+  const w = Math.max(20, +$('w').value || 300), h = Math.max(20, +$('h').value || 200);
+  const W = Math.round(cx - w / 2), S = Math.round(cy - h / 2);
+  box = { W, S, E: W + w, N: S + h, w, h };
+  rect.setLatLngs([toLL(box.W, box.S), toLL(box.E, box.S), toLL(box.E, box.N), toLL(box.W, box.N)]);
+  const useOff = $('useOff').checked, x0 = useOff ? +$('x0').value : 0, y0 = useOff ? +$('y0').value : 0;
+  $('cWS').textContent = `${box.W - x0},${box.S - y0}`;
+  $('cEN').textContent = `${box.E - x0},${box.N - y0}`;
+}
+map.on('move', computeBox);
+['w', 'h', 'useOff', 'x0', 'y0'].forEach(id => $(id).addEventListener('input', computeBox));
+$('useOff').addEventListener('change', computeBox);
+
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+  navigator.clipboard.writeText($(b.dataset.copy).textContent);
+  b.textContent = 'copiato'; setTimeout(() => b.textContent = 'copia', 1200);
+});
+
+async function cerca() {
+  const q = $('q').value.trim(); if (!q) return;
+  msg('Cerco “' + q + '”…');
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=it&q=' + encodeURIComponent(q));
+    const j = await r.json();
+    if (j.length) { map.setView([+j[0].lat, +j[0].lon], 18); msg('Trovato: ' + j[0].display_name, 'ok'); }
+    else msg('Indirizzo non trovato: sposta la mappa a mano.', 'err');
+  } catch (e) { msg('Ricerca non disponibile: sposta la mappa a mano.', 'err'); }
+}
+$('btnCerca').onclick = cerca;
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') cerca(); });
+
+function msg(t, cls) { $('msg').textContent = t; $('msg').className = cls || ''; }
+
+function pixelSize() {
+  const res = +$('res').value;
+  let pw = Math.round(box.w * res), ph = Math.round(box.h * res);
+  const max = 4000;
+  if (pw > max || ph > max) { const k = max / Math.max(pw, ph); pw = Math.round(pw * k); ph = Math.round(ph * k); }
+  return { pw, ph };
+}
+
+function urlFor(layer) {
+  const { pw, ph } = pixelSize();
+  const bb = `${box.W},${box.S},${box.E},${box.N}`;
+  if ($('src').value === 'esri')
+    return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=${bb}&bboxSR=25832&imageSR=25832&size=${pw},${ph}&format=jpg&f=image`;
+  // WMS 1.1.1: l'ordine delle coordinate è sempre Est,Nord (evita l'inversione degli assi del 1.3.0)
+  return `${$('wmsUrl').value.trim()}?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=${encodeURIComponent(layer)}&STYLES=&SRS=EPSG:25832&BBOX=${bb}&WIDTH=${pw}&HEIGHT=${ph}&FORMAT=image/jpeg&BGCOLOR=0xFFFFFF`;
+}
+
+// Prova un'immagine piccola e verifica che non sia vuota (nera o bianca uniforme)
+function provaImg(url) {
+  return new Promise(ok => {
+    const i = new Image(); i.crossOrigin = 'anonymous';
+    i.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+        const g = c.getContext('2d'); g.drawImage(i, 0, 0, 64, 64);
+        const d = g.getImageData(0, 0, 64, 64).data;
+        let min = 255, max = 0;
+        for (let k = 0; k < d.length; k += 4) { const v = (d[k] + d[k + 1] + d[k + 2]) / 3; if (v < min) min = v; if (v > max) max = v; }
+        ok(max - min > 25 ? 'ok' : 'vuota');
+      } catch (e) { ok('sconosciuto'); }
+    };
+    i.onerror = () => ok('errore'); i.src = url;
+  });
+}
+
+function urlProva(layer) { // versione ridotta 256x256 per i test
+  const bb = `${box.W},${box.S},${box.E},${box.N}`;
+  return `${$('wmsUrl').value.trim()}?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=${encodeURIComponent(layer)}&STYLES=&SRS=EPSG:25832&BBOX=${bb}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg&BGCOLOR=0xFFFFFF`;
+}
+
+async function trovaLayer() {
+  if ($('layer').value.trim()) return $('layer').value.trim();
+  let cands = [];
+  // 1) prova a leggere l'elenco dei layer dal servizio
+  try {
+    const r = await fetch($('wmsUrl').value.trim() + '?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities');
+    const x = new DOMParser().parseFromString(await r.text(), 'text/xml');
+    cands = [...x.getElementsByTagName('Name')].map(n => n.textContent.trim())
+      .filter(n => n && !/^(WMS|OGC:WMS)$/i.test(n));
+  } catch (e) { /* il server non permette la lettura: si passa ai tentativi */ }
+  const base = $('wmsUrl').value.trim().split('/').pop();
+  cands = [...new Set([...cands, '0', base, base.toUpperCase(), '1', '2'])];
+  let incerto = null;
+  for (const cand of cands) {
+    const esito = await provaImg(urlProva(cand));
+    if (esito === 'ok') { $('layer').value = cand; return cand; }
+    if (esito === 'sconosciuto' && !incerto) incerto = cand;
+  }
+  if (incerto) { $('layer').value = incerto; return incerto; }
+  return null;
+}
+
+function nomeFile(ext) { return `ortofoto_${$('src').value}_${box.W}_${box.S}_${box.E}_${box.N}.${ext}`; }
+
+function salvaBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+$('btnGen').onclick = async () => {
+  computeBox();
+  let layer = '';
+  if ($('src').value === 'rer') {
+    msg('Collegamento al servizio regionale…');
+    layer = await trovaLayer();
+    if (!layer) { msg('Il servizio RER non risponde o il nome layer non è stato trovato. Prova la fonte Esri, oppure inserisci il nome layer nelle impostazioni avanzate.', 'err'); return; }
+  }
+  const url = urlFor(layer);
+  msg('Scarico l\'immagine…');
+  $('preview').src = url; $('preview').style.display = 'block';
+  try {
+    const r = await fetch(url);
+    if (!r.ok || !(r.headers.get('content-type') || '').startsWith('image')) throw 0;
+    salvaBlob(await r.blob(), nomeFile('jpg'));
+    msg('Scaricato: ' + nomeFile('jpg'), 'ok');
+  } catch (e) {
+    msg('Anteprima qui sotto: tasto destro sull\'immagine → “Salva immagine con nome”.', 'ok');
+  }
+};
+
+$('btnJgw').onclick = () => {
+  computeBox();
+  const { pw, ph } = pixelSize();
+  const sx = box.w / pw, sy = box.h / ph;
+  const txt = [sx, 0, 0, -sy, box.W + sx / 2, box.N - sy / 2].map(v => (+v).toFixed(6)).join('\r\n') + '\r\n';
+  salvaBlob(new Blob([txt], { type: 'text/plain' }), nomeFile('jgw'));
+};
+
+computeBox();
+cerca();
+</script>
+<script>window.AK_APP="ortofoto"</script><script src="../comune/guida.js"></script>
+</body>
+</html>

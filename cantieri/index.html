@@ -81,13 +81,14 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 27 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 28 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bMod">Modelli offerta</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
   <button id="bRub">Rubrica</button>
   <button id="bAss" title="Mostra o nasconde la spiegazione di ogni pagina">Assistente</button>
+  <button id="bGuida" title="Il vademecum: cosa fare e con quale pulsante">Guida</button>
   <div id="conn"></div>
 </header>
 <div id="app">
@@ -146,7 +147,7 @@ const LINKS=[['Taccuino di scavo','https://nicolafadini66.github.io/taccuino/'],
 const COMM=['Streicher','Romagna Acque','IEME srl','Provincia FC','Comune di Ferrara','Bakery Spa','Orogel','CADF - Porto Garibaldi','IGT','Università di Ferrara','Capriello','Comune di Forlì','Medri Costruzioni'];
 
 let D={versione:3,cantieri:[],liste:{committenti:COMM.slice(),soci:[]},rubrica:[],accordi:[]};
-let root=null,nas=null,cur=null,tab='dati',fChi='FADINI',dirty=false;
+let root=null,nas=null,cur=null,tab='dati',fChi='FADINI',dirty=false,tabDopo=null,ultimoCur=null;
 
 /* ---------- archivio handle (IndexedDB) ---------- */
 const idb=()=>new Promise((r,j)=>{const q=indexedDB.open('akanthos-regia',1);q.onupgradeneeded=()=>q.result.createObjectStore('h');q.onsuccess=()=>r(q.result);q.onerror=j});
@@ -236,7 +237,7 @@ function renderList(){const q=$('#fQ').value.toLowerCase(),st=$('#fSt').value;
     <span>${stTag(c)}<span class="tag${c.chi==='FADINI'?' F':''}">${esc(etich(c))}</span>${aqOf(c)?`<span class="tag aq">AQ ${esc(aqOf(c).nome)}${c.caN?' · n. '+esc(c.caN):''}</span>`:''}${s?`<span class="tag ${s}">${s==='late'?'relazione scaduta':'scadenza '+fd(c.dScad)}</span>`:''}</span></div>`};
   $('#list').innerHTML=L.length?ORD.map(v=>{const g=L.filter(c=>stOf(c)===v);if(!g.length)return '';
     return `<details class="grp" ${v==='consegnato'||v==='non affidato'?'':'open'}><summary style="background:${STCOL[v]}">${v} <span>${g.length}</span></summary>${g.map(item).join('')}</details>`}).join(''):`<p class="mut" style="padding:14px">${root?'Nessun cantiere con questi filtri.':'Collega la cartella AKANTHOS per iniziare.'}</p>`;
-  $('#list').querySelectorAll('.it').forEach(el=>el.onclick=()=>{cur=el.dataset.id;tab='dati';renderAll()})}
+  $('#list').querySelectorAll('.it').forEach(el=>el.onclick=()=>{cur=el.dataset.id;tab=tabDopo||'dati';tabDopo=null;renderAll()})}
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='bHome'){cur=null;renderAll()}});
 
 
@@ -460,7 +461,7 @@ async function daFare(){const M=$('#main'),A=D.cantieri,attivi=A.filter(c=>!['co
   <div class="card" id="tBox"><h3 style="margin-top:0">Taccuini</h3><p class="mut" style="margin:0">Leggo i Taccuini…</p></div>
   <div class="card" id="pBox"><h3 style="margin-top:0">Giornate da fatturare (Presenze)</h3><p class="mut" style="margin:0">Leggo Presenze…</p></div>
   <p class="mut" style="text-align:center">${A.length} cantieri in archivio · ${attivi.length} aperti</p>`;
-  M.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{cur=el.dataset.go;tab='dati';renderAll()});
+  M.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{cur=el.dataset.go;tab=tabDopo||'dati';tabDopo=null;renderAll()});
   $('#bIcs').onclick=scaricaIcs;
   $('#bBk').onclick=salvaArchivi;
   $('#bAcc').onclick=async()=>{PRES.docs=null;TAC.scavo.docs=TAC.sondaggi.docs=null;if(await accessoUnico('tutte'))daFare()};
@@ -1245,6 +1246,39 @@ function ask2(t,body,init){return new Promise(res=>{$('#dT').innerHTML=t;$('#dB'
       if(document.querySelector('.ic'))window.__imp=[...document.querySelectorAll('.ic')].filter(x=>x.checked).map(x=>+x.dataset.i)}
     $('#dlg').classList.remove('on');res(v)};
   $('#dOk').onclick=()=>done(true);$('#dNo').onclick=()=>done(false)})}
+
+/* ---------- Guida: il vademecum dentro Cantieri, con i pulsanti che portano alla pagina giusta ---------- */
+const TABNOME={dati:'Dati',prev:'Preventivo',pres:'Presenze',tac:'Taccuino',posta:'Posta',cart:'Cartelle',cons:'Consegna Soprintendenza',nas:'Copia su NAS'};
+function vai(g){
+  if(g.startsWith('tab:')){const t=g.slice(4);const id=cur||ultimoCur;const c=id&&D.cantieri.find(x=>x.id===id);
+    if(c){cur=c.id;tab=t;renderAll();toast('Pagina '+TABNOME[t]+' di '+(c.nome||c.localita||'questo cantiere'));return}
+    tabDopo=t;toast('Scegli il cantiere nell\'elenco a sinistra: si apre sulla pagina '+TABNOME[t]);return}
+  const b={dafare:'#bHome',modelli:'#bMod',nuovo:'#bNew',rubrica:'#bRub',accesso:'#bAcc',backup:'#bBk',ics:'#bIcs',importa:'#bImp',assistente:'#bAss'}[g];
+  const el=b&&$(b);if(el)el.click()}
+function paginaGuida(){if(cur)ultimoCur=cur;cur=null;const M=$('#main');
+  const V=(g,l)=>`<button class="gv" data-g="${g}">${l} →</button>`;
+  const ap=(window.akGuida?akGuida.APPS:[]).map(a=>a.url?`<a class="gA" href="${a.url}" target="_blank" rel="noopener"><b>${esc(a.nome)}</b><span>${esc(a.cosa)} · ${esc(a.dove)}</span></a>`:`<div class="gA"><b>${esc(a.nome)}</b><span>${esc(a.cosa)}</span></div>`).join('');
+  const c=ultimoCur&&D.cantieri.find(x=>x.id===ultimoCur);
+  M.innerHTML=`<style>.gv{margin:2px 4px 2px 0;font-size:13px;padding:3px 9px}.gS{counter-reset:p}.gS li{margin:6px 0}.gA{display:block;border:1px solid #e4d8c4;border-radius:8px;padding:6px 10px;margin:4px 0;text-decoration:none;color:inherit}.gA b{color:#4A1C14}.gA span{display:block;font-size:12px;color:#666}.gA:hover{background:#fff8e8}.gG{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 10px}</style>
+  <h2>Guida</h2>
+  <p class="mut">Ogni passo ha il pulsante che porta alla pagina giusta. ${c?`Le pagine del cantiere si aprono su <b>${esc(c.nome||c.localita||'')}</b> (l'ultimo aperto); per un altro cantiere, sceglilo prima nell'elenco.`:'Per le pagine di un cantiere: premi il pulsante, poi scegli il cantiere nell\'elenco a sinistra.'}</p>
+  <div class="card"><h3 style="margin-top:0">Il percorso di un lavoro</h3><ol class="gS">
+   <li><b>Arriva la richiesta di preventivo.</b> Crea il cantiere e le sue cartelle su E:. ${V('nuovo','+ Nuovo cantiere')}${V('tab:cart','Cartelle')}</li>
+   <li><b>Offerta.</b> Scegli il modello e crea l'offerta in Writer; controlla, esporta il PDF, firma e invia tu. ${V('tab:prev','Preventivo')}${V('modelli','Modelli offerta')}</li>
+   <li><b>Arriva l'affidamento (PEC o mail).</b> Trascina la mail da Thunderbird con «Riconosci e smista da solo»: allegati in AFFIDAMENTO, CIG, CUP, importo e RUP nella scheda dopo il tuo controllo. ${V('tab:posta','Posta')}</li>
+   <li><b>Moduli dell'ente.</b> Riquadro «Moduli da compilare» → Compila; apri la copia «_compilato», completa e firma. ${V('tab:posta','Posta')}${V('modelli','Dati di Akanthos')}</li>
+   <li><b>Collega le app.</b> Presenze sempre; Taccuino solo se ci vai tu (altrimenti «Non ci vado io»). ${V('tab:pres','Presenze')}${V('tab:tac','Taccuino')}${V('accesso','Accesso alle app')}</li>
+   <li><b>In cantiere.</b> Dal telefono: ore in Presenze, schede nei Taccuini, foto nella cartella _DA IPHONE-IPAD del cantiere sul NAS.</li>
+   <li><b>Dopo il cantiere.</b> La sincronizzazione porta le foto su E: in FOTO\\00_DA RINOMINARE; rinominale con Rinomina foto di scavo; matrix dal Taccuino o dall'app Matrix. ${V('tab:nas','Copia su NAS')}</li>
+   <li><b>Relazione e consegna.</b> Stesura con Claude; cartella di consegna per la SABAP; PEC al protocollo dalla pagina Posta. ${V('tab:cons','Consegna Soprintendenza')}${V('tab:posta','Posta')}</li>
+   <li><b>Fattura.</b> Statini e conto in Presenze dal PC; fattura in WEBDESK; poi segnala la fattura nella scheda. ${V('tab:dati','Dati → Fatturazione')}${V('dafare','Da fare')}</li></ol></div>
+  <div class="card"><h3 style="margin-top:0">Ogni settimana</h3><ul><li>Copia degli archivi delle app (Presenze e Taccuini). ${V('backup','Salva copia degli archivi')}</li><li>Scadenze nel Calendario. ${V('ics','Scadenze nel Calendario')}</li><li>La copia su NAS è automatica: all'accensione e ogni 2 ore, con l'avviso a fine giro.</li></ul></div>
+  <div class="card"><h3 style="margin-top:0">Le app Akanthos</h3><p class="mut" style="margin-top:0">Si aprono in una nuova finestra. Il pulsante «?» in basso a destra c'è in ogni app: spiega la pagina e riporta qui.</p><div class="gG">${ap}</div></div>
+  <div class="card"><h3 style="margin-top:0">Regole fisse</h3><ul><li>Firma e timbro (E:\\FIRMA NIK) mai online.</li><li>Dal NAS non si cancella niente che sia diverso.</li><li>Nessuna mail parte se non premi tu Invia; la PEC da Thunderbird.</li><li>Dati personali e dei cantieri restano su E:.</li><li>Si usano sempre i moduli inviati dall'ente; i contratti già fatti restano come sono.</li></ul>
+   <p style="margin-bottom:0">Il vademecum da stampare: <a href="https://claude.ai/artifact/UzGNrPD5tj3oS8869rocX2" target="_blank" rel="noopener">Vademecum Cantieri e app Akanthos</a>. ${V('assistente','Accendi o spegni l\'Assistente')}</p></div>`;
+  M.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>vai(b.dataset.g));
+  document.querySelectorAll('#list .it.sel,#list .it.on').forEach(x=>x.classList.remove('sel','on'))}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='bGuida'){if(!root){pickRoot();return}paginaGuida()}});
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3200)}
 
 /* ---------- avvio ---------- */
@@ -1259,5 +1293,6 @@ let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='bl
 }
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+<script>window.AK_APP="cantieri"</script><script src="../comune/guida.js"></script>
 </body>
 </html>

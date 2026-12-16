@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Filigrana da ortofotopiano – Akanthos</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Segoe UI, Arial, sans-serif; background: #ece8e1; color: #222; }
+  header { background: #5a3e2b; color: #fff; padding: 10px 16px; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 16px; }
+  header small { font-weight: 400; opacity: .8; }
+  #wrap { display: flex; height: calc(100vh - 44px); }
+  aside { width: 330px; background: #fff; border-right: 1px solid #ccc; padding: 12px 14px; overflow-y: auto; }
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #5a3e2b; margin: 16px 0 6px; }
+  .ctl { margin: 8px 0; }
+  .ctl label { display: flex; justify-content: space-between; font-size: 13px; }
+  .ctl label b { font-weight: 600; color: #5a3e2b; }
+  .ctl .hint { font-size: 11px; color: #777; margin-top: 1px; }
+  input[type=range] { width: 100%; }
+  select, button, input[type=file] { font: inherit; font-size: 14px; }
+  select { width: 100%; padding: 5px; }
+  button { padding: 9px 12px; border: 0; border-radius: 5px; background: #5a3e2b; color: #fff; cursor: pointer; width: 100%; margin-top: 6px; }
+  button.sec { background: #e3dbd1; color: #333; }
+  button:disabled { opacity: .45; cursor: default; }
+  #drop { border: 2px dashed #b9a99a; border-radius: 8px; padding: 18px 10px; text-align: center; font-size: 13px; color: #6b5a4c; cursor: pointer; background: #faf7f3; }
+  #drop.over { background: #f0e6da; }
+  #info { font-size: 12px; color: #555; margin-top: 6px; min-height: 16px; }
+  #views { flex: 1; display: flex; gap: 10px; padding: 10px; min-height: 0; }
+  .pane { background: #fff; border: 1px solid #ccc; border-radius: 6px; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .pane .tit { font-size: 12px; padding: 6px 10px; border-bottom: 1px solid #ddd; color: #555; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .pane .body { flex: 1; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  #ov { cursor: crosshair; max-width: 100%; max-height: 100%; }
+  #pv { max-width: 100%; max-height: 100%; image-rendering: auto; }
+  .chk { background-image: linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%); background-size: 20px 20px; background-position: 0 0,0 10px,10px -10px,-10px 0; }
+  #bar { height: 8px; background: #e3dbd1; border-radius: 4px; overflow: hidden; margin-top: 8px; display: none; }
+  #bar div { height: 100%; width: 0; background: #5a3e2b; transition: width .2s; }
+  .row { display: flex; gap: 6px; } .row > * { flex: 1; }
+  .tit select { width: auto; font-size: 12px; padding: 2px; }
+  .note { font-size: 11px; color: #777; line-height: 1.4; margin-top: 14px; }
+</style>
+</head>
+<body>
+<header>Filigrana da ortofotopiano <small>linee su fondo trasparente · Akanthos</small></header>
+<div id="wrap">
+<aside>
+  <div id="drop">Trascina qui l'ortofotopiano (JPG o PNG)<br>oppure fai clic per sceglierlo
+    <input type="file" id="file" accept="image/jpeg,image/png" hidden></div>
+  <div id="info"></div>
+
+  <h3>Preimpostazioni</h3>
+  <select id="preset">
+    <option value="hd">Standard HD</option>
+    <option value="scura">HD scura (tratto più carico)</option>
+    <option value="leggera">Leggera (solo ombre principali)</option>
+    <option value="ciottoli">Ciottoli marcati</option>
+    <option value="laterizi">Laterizi / superfici lisce</option>
+    <option value="mie">Le mie impostazioni salvate</option>
+  </select>
+
+  <h3>Immagine di partenza</h3>
+  <div id="ctlsA"></div>
+  <h3>Tratto a matita</h3>
+  <div id="ctlsB"></div>
+  <h3>Pulizia</h3>
+  <div id="ctlsC"></div>
+
+  <h3>Uscita</h3>
+  <div class="ctl"><label>Colore linee <input type="color" id="col" value="#000000"></label></div>
+  <div class="ctl"><label><span><input type="checkbox" id="bgcut" checked> Escludi il bordo nero dell'ortofoto</span></label></div>
+  <button id="save" class="sec">Salva queste impostazioni</button>
+  <button id="go" disabled>Elabora tutta l'immagine e scarica PNG</button>
+  <div id="bar"><div></div></div>
+  <div id="msg" style="font-size:12px;margin-top:6px"></div>
+  <p class="note">L'elaborazione avviene tutta sul tuo PC: la foto non viene inviata da nessuna parte.
+  Il PNG ha la stessa dimensione in pixel dell'ortofoto, quindi si sovrappone esattamente
+  (in Illustrator: inserisci l'ortofoto, poi "Ricollega" al PNG).</p>
+</aside>
+<main>
+  <div id="views">
+    <div class="pane" style="flex:1">
+      <div class="tit"><span>Panoramica — clicca per scegliere il punto di anteprima</span></div>
+      <div class="body"><canvas id="ov"></canvas></div>
+    </div>
+    <div class="pane" style="flex:1.3">
+      <div class="tit"><span>Anteprima al 100%</span>
+        <span>Sfondo: <select id="pbg"><option value="w">bianco</option><option value="o">ortofoto</option><option value="t">trasparente</option></select>
+        Confronto: <select id="pcmp"><option value="0">no</option><option value="1">metà foto</option></select></span></div>
+      <div class="body" id="pvbody"><canvas id="pv"></canvas></div>
+    </div>
+  </div>
+</main>
+</div>
+
+<script>
+// ------------------------------------------------------------------ parametri
+const PARAMS = [
+  // gruppo, id, etichetta, min, max, step, aiuto
+  ['A','contr','Contrasto locale',1,4,0.1,'Aumenta il rilievo di ciottoli e giunti'],
+  ['A','bright','Luminosità',-40,40,1,'Schiarisce o scurisce la foto prima del filtro'],
+  ['A','smooth','Levigatura',0,40,1,'Toglie la grana della terra tenendo i bordi (0 = spenta)'],
+  ['A','passes','Passate di levigatura',0,4,1,'Più passate = superfici più pulite'],
+  ['B','blur','Ampiezza del tratto',1,8,0.5,'Valori bassi = linee fini; alti = ombre più larghe'],
+  ['B','gain','Intensità',1,6,0.1,'Quanto è scuro il tratto'],
+  ['B','sharp','Nitidezza',0,1.5,0.05,'Rende il tratto più netto'],
+  ['C','floor','Soglia grana',0,0.15,0.005,'Elimina i segni più deboli'],
+  ['C','lo','Bianchi puliti',0,0.5,0.01,'Più alto = più bianco attorno alle linee'],
+  ['C','hi','Neri pieni',0.3,1,0.01,'Più basso = linee più nere e piene'],
+  ['C','opac','Opacità finale',0.2,1,0.05,'Trasparenza complessiva delle linee'],
+];
+const PRESETS = {
+  hd:       {contr:2.7,bright:0,smooth:20,passes:2,blur:3,  gain:3.4,sharp:0.5,floor:0.04,lo:0.12,hi:0.75,opac:1},
+  scura:    {contr:2.7,bright:0,smooth:20,passes:2,blur:3,  gain:3.6,sharp:0.5,floor:0.035,lo:0.06,hi:0.70,opac:1},
+  leggera:  {contr:2.3,bright:0,smooth:25,passes:2,blur:3.5,gain:2.6,sharp:0.4,floor:0.05,lo:0.20,hi:0.80,opac:1},
+  ciottoli: {contr:2.9,bright:0,smooth:18,passes:2,blur:4,  gain:4.0,sharp:0.6,floor:0.04,lo:0.12,hi:0.70,opac:1},
+  laterizi: {contr:2.7,bright:0,smooth:30,passes:3,blur:2.5,gain:3.4,sharp:0.6,floor:0.06,lo:0.14,hi:0.75,opac:1},
+};
+let P = {...PRESETS.hd};
+const $ = id => document.getElementById(id);
+
+function buildControls() {
+  for (const [g, id, lab, mn, mx, st, hint] of PARAMS) {
+    const d = document.createElement('div'); d.className = 'ctl';
+    d.innerHTML = `<label><span>${lab}</span><b id="v_${id}"></b></label>
+      <input type="range" id="r_${id}" min="${mn}" max="${mx}" step="${st}">
+      <div class="hint">${hint}</div>`;
+    $('ctls' + g).appendChild(d);
+    $('r_' + id).addEventListener('input', e => { P[id] = +e.target.value; showVals(); schedulePreview(); });
+  }
+  showVals();
+}
+function showVals() {
+  for (const [, id] of PARAMS) {
+    $('r_' + id).value = P[id];
+    $('v_' + id).textContent = (+P[id]).toFixed(Number.isInteger(+P[id]) ? 0 : 2);
+  }
+}
+function loadSaved() { try { return JSON.parse(localStorage.getItem('filigrana_mie') || 'null'); } catch (e) { return null; } }
+$('preset').addEventListener('change', e => {
+  const v = e.target.value;
+  if (v === 'mie') { const s = loadSaved(); if (!s) { msg('Nessuna impostazione salvata.'); return; } P = {...P, ...s}; }
+  else P = {...PRESETS[v]};
+  showVals(); schedulePreview();
+});
+$('save').onclick = () => {
+  try { localStorage.setItem('filigrana_mie', JSON.stringify(P)); msg('Impostazioni salvate: le ritrovi in "Le mie impostazioni salvate".'); }
+  catch (e) { msg('Questo browser non permette di salvare le impostazioni.'); }
+};
+function msg(t) { $('msg').textContent = t; }
+
+// ------------------------------------------------------------------ filtri (puro JavaScript)
+function boxes(sigma, n) {
+  const wIdeal = Math.sqrt((12 * sigma * sigma / n) + 1);
+  let wl = Math.floor(wIdeal); if (wl % 2 === 0) wl--;
+  const wu = wl + 2;
+  const m = Math.round((12 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4));
+  const s = []; for (let i = 0; i < n; i++) s.push(i < m ? wl : wu); return s;
+}
+function boxH(src, dst, w, h, r) {
+  const iarr = 1 / (r + r + 1);
+  for (let i = 0; i < h; i++) {
+    let ti = i * w, li = ti, ri = ti + r;
+    const fv = src[ti], lv = src[ti + w - 1]; let val = (r + 1) * fv;
+    for (let j = 0; j < r; j++) val += src[ti + Math.min(j, w - 1)];
+    for (let j = 0; j <= r; j++) { val += src[Math.min(ri++, ti + w - 1)] - fv; dst[ti++] = val * iarr; }
+    for (let j = r + 1; j < w - r; j++) { val += src[ri++] - src[li++]; dst[ti++] = val * iarr; }
+    for (let j = w - r; j < w; j++) { val += lv - src[li++]; dst[ti++] = val * iarr; }
+  }
+}
+function boxV(src, dst, w, h, r) {
+  const iarr = 1 / (r + r + 1);
+  for (let i = 0; i < w; i++) {
+    let ti = i, li = ti, ri = ti + r * w;
+    const fv = src[ti], lv = src[ti + w * (h - 1)]; let val = (r + 1) * fv;
+    for (let j = 0; j < r; j++) val += src[ti + Math.min(j, h - 1) * w];
+    for (let j = 0; j <= r; j++) { val += src[Math.min(ri, ti + w * (h - 1))] - fv; ri += w; dst[ti] = val * iarr; ti += w; }
+    for (let j = r + 1; j < h - r; j++) { val += src[ri] - src[li]; li += w; ri += w; dst[ti] = val * iarr; ti += w; }
+    for (let j = h - r; j < h; j++) { val += lv - src[li]; li += w; dst[ti] = val * iarr; ti += w; }
+  }
+}
+function gauss(src, w, h, sigma) {          // sfocatura gaussiana approssimata (3 box)
+  const out = new Float32Array(src), tmp = new Float32Array(src.length);
+  for (const b of boxes(sigma, 3)) { const r = (b - 1) / 2; boxH(out, tmp, w, h, r); boxV(tmp, out, w, h, r); }
+  return out;
+}
+function bilateral(g, w, h, sr) {           // levigatura che conserva i bordi (5x5)
+  const out = new Float32Array(g.length);
+  const ss = 2 * 1.8 * 1.8, rr = 2 * sr * sr;
+  const sw = []; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) sw.push([dx, dy, Math.exp(-(dx * dx + dy * dy) / ss)]);
+  const lut = new Float32Array(256); for (let i = 0; i < 256; i++) lut[i] = Math.exp(-(i * i) / rr);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = g[y * w + x]; let s = 0, ws = 0;
+    for (const [dx, dy, wsp] of sw) {
+      const xx = x + dx < 0 ? 0 : x + dx >= w ? w - 1 : x + dx, yy = y + dy < 0 ? 0 : y + dy >= h ? h - 1 : y + dy;
+      const v = g[yy * w + xx]; const d = Math.min(255, Math.abs(v - c) | 0);
+      const wt = wsp * lut[d]; s += v * wt; ws += wt;
+    }
+    out[y * w + x] = s / ws;
+  }
+  return out;
+}
+// rgba (Uint8ClampedArray) -> alpha 0..1 (Float32Array)
+function filigrana(rgba, w, h, p) {
+  const n = w * h, g = new Float32Array(n), dark = new Uint8Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) {
+    const r = rgba[j], gg = rgba[j + 1], b = rgba[j + 2];
+    g[i] = 0.299 * r + 0.587 * gg + 0.114 * b;
+    if (Math.max(r, gg, b) < 30) dark[i] = 1;
+  }
+  // contrasto locale (stabile anche a tasselli)
+  const m = gauss(g, w, h, 40);
+  for (let i = 0; i < n; i++) {
+    let v = 128 + (m[i] - 128) * 0.6 + p.contr * (g[i] - m[i]) + p.bright;
+    g[i] = v < 0 ? 0 : v > 255 ? 255 : v;
+  }
+  let s = g;
+  if (p.smooth > 0) for (let k = 0; k < p.passes; k++) s = bilateral(s, w, h, p.smooth);
+  // effetto matita (color dodge)
+  const inv = new Float32Array(n); for (let i = 0; i < n; i++) inv[i] = 255 - s[i];
+  const b = gauss(inv, w, h, p.blur);
+  let a = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let sk = s[i] / (255 - b[i] + 1); if (sk > 1) sk = 1;
+    let v = (1 - sk - p.floor) * p.gain; a[i] = v < 0 ? 0 : v > 1 ? 1 : v;
+  }
+  if (p.sharp > 0) {
+    const ab = gauss(a, w, h, 1.0);
+    for (let i = 0; i < n; i++) { const v = a[i] * (1 + p.sharp) - p.sharp * ab[i]; a[i] = v < 0 ? 0 : v > 1 ? 1 : v; }
+  }
+  const lo = p.lo, hi = Math.max(p.hi, lo + 0.01);
+  for (let i = 0; i < n; i++) {
+    let t = (a[i] - lo) / (hi - lo); t = t < 0 ? 0 : t > 1 ? 1 : t;
+    a[i] = t * t * (3 - 2 * t) * p.opac;
+  }
+  if ($('bgcut').checked) {             // bordo nero dell'ortofoto: allargo un po' l'esclusione
+    const df = new Float32Array(n); for (let i = 0; i < n; i++) df[i] = dark[i];
+    const d1 = gauss(df, w, h, 10);                   // solo zone nere estese, non le piccole ombre
+    for (let i = 0; i < n; i++) df[i] = d1[i] > 0.7 ? 1 : 0;
+    const d2 = gauss(df, w, h, 8);                    // allargo un po' l'esclusione
+    for (let i = 0; i < n; i++) if (d2[i] > 0.02) a[i] = 0;
+  }
+  return a;
+}
+function lineRGB() { const c = $('col').value; return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+
+// ------------------------------------------------------------------ immagine
+let src = null, sctx = null, W = 0, H = 0, fname = 'ortofoto', pcx = 0, pcy = 0;
+const PVW = 900, PVH = 600;
+$('drop').onclick = () => $('file').click();
+$('file').onchange = e => e.target.files[0] && load(e.target.files[0]);
+['dragenter', 'dragover'].forEach(t => $('drop').addEventListener(t, e => { e.preventDefault(); $('drop').classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => $('drop').addEventListener(t, e => { e.preventDefault(); $('drop').classList.remove('over'); }));
+$('drop').addEventListener('drop', e => e.dataTransfer.files[0] && load(e.dataTransfer.files[0]));
+
+async function load(file) {
+  $('info').textContent = 'Carico ' + file.name + '…';
+  try {
+    const bmp = await createImageBitmap(file);
+    W = bmp.width; H = bmp.height; fname = file.name.replace(/\.[^.]+$/, '');
+    src = document.createElement('canvas'); src.width = W; src.height = H;
+    sctx = src.getContext('2d', { willReadFrequently: true }); sctx.drawImage(bmp, 0, 0); bmp.close && bmp.close();
+    $('info').textContent = `${file.name} — ${W} × ${H} px (${(W * H / 1e6).toFixed(1)} Mpx)`;
+    const ov = $('ov'), k = Math.min(1, 900 / W); ov.width = Math.round(W * k); ov.height = Math.round(H * k);
+    pcx = W / 2; pcy = H / 2; drawOverview(); schedulePreview(); $('go').disabled = false;
+  } catch (e) { $('info').textContent = 'Non riesco ad aprire il file: ' + e.message; }
+}
+function drawOverview() {
+  const ov = $('ov'), c = ov.getContext('2d'), k = ov.width / W;
+  c.drawImage(src, 0, 0, ov.width, ov.height);
+  c.strokeStyle = '#ff2a00'; c.lineWidth = 2;
+  c.strokeRect((pcx - PVW / 2) * k, (pcy - PVH / 2) * k, PVW * k, PVH * k);
+}
+$('ov').addEventListener('click', e => {
+  if (!src) return; const r = $('ov').getBoundingClientRect();
+  pcx = (e.clientX - r.left) / r.width * W; pcy = (e.clientY - r.top) / r.height * H;
+  drawOverview(); schedulePreview();
+});
+['pbg', 'pcmp', 'col', 'bgcut'].forEach(id => $(id).addEventListener('input', schedulePreview));
+
+let tmr = null;
+function schedulePreview() { clearTimeout(tmr); tmr = setTimeout(preview, 120); }
+function preview() {
+  if (!src) return;
+  const M = 140;                                     // margine per filtri senza effetti bordo
+  let x0 = Math.round(Math.min(Math.max(pcx - PVW / 2, 0), Math.max(0, W - PVW)));
+  let y0 = Math.round(Math.min(Math.max(pcy - PVH / 2, 0), Math.max(0, H - PVH)));
+  const pw = Math.min(PVW, W), ph = Math.min(PVH, H);
+  const ex0 = Math.max(0, x0 - M), ey0 = Math.max(0, y0 - M), ex1 = Math.min(W, x0 + pw + M), ey1 = Math.min(H, y0 + ph + M);
+  const ew = ex1 - ex0, eh = ey1 - ey0;
+  const id = sctx.getImageData(ex0, ey0, ew, eh);
+  const a = filigrana(id.data, ew, eh, P);
+  const pv = $('pv'); pv.width = pw; pv.height = ph; const c = pv.getContext('2d');
+  const bg = $('pbg').value; $('pvbody').classList.toggle('chk', bg === 't');
+  c.clearRect(0, 0, pw, ph);
+  if (bg === 'w') { c.fillStyle = '#fff'; c.fillRect(0, 0, pw, ph); }
+  if (bg === 'o') c.drawImage(src, x0, y0, pw, ph, 0, 0, pw, ph);
+  const out = c.createImageData(pw, ph), [R, G, B] = lineRGB();
+  for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
+    const v = a[(y + y0 - ey0) * ew + (x + x0 - ex0)], j = (y * pw + x) * 4;
+    out.data[j] = R; out.data[j + 1] = G; out.data[j + 2] = B; out.data[j + 3] = v * 255;
+  }
+  const tmp = document.createElement('canvas'); tmp.width = pw; tmp.height = ph; tmp.getContext('2d').putImageData(out, 0, 0);
+  c.drawImage(tmp, 0, 0);
+  if ($('pcmp').value === '1') {                     // metà sinistra: foto originale
+    c.drawImage(src, x0, y0, pw / 2, ph, 0, 0, pw / 2, ph);
+    c.fillStyle = '#ff2a00'; c.fillRect(pw / 2 - 1, 0, 2, ph);
+  }
+}
+
+// ------------------------------------------------------------------ elaborazione completa a tasselli
+$('go').onclick = async () => {
+  if (!src) return;
+  $('go').disabled = true; $('bar').style.display = 'block'; msg('Elaborazione in corso…');
+  const T = 1536, M = 140, [R, G, B] = lineRGB();
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const octx = out.getContext('2d');
+  const tiles = []; for (let y = 0; y < H; y += T) for (let x = 0; x < W; x += T) tiles.push([x, y]);
+  const t0 = performance.now();
+  for (let k = 0; k < tiles.length; k++) {
+    const [x0, y0] = tiles[k], tw = Math.min(T, W - x0), th = Math.min(T, H - y0);
+    const ex0 = Math.max(0, x0 - M), ey0 = Math.max(0, y0 - M), ex1 = Math.min(W, x0 + tw + M), ey1 = Math.min(H, y0 + th + M);
+    const ew = ex1 - ex0, eh = ey1 - ey0;
+    const a = filigrana(sctx.getImageData(ex0, ey0, ew, eh).data, ew, eh, P);
+    const im = octx.createImageData(tw, th);
+    for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) {
+      const v = a[(y + y0 - ey0) * ew + (x + x0 - ex0)], j = (y * tw + x) * 4;
+      im.data[j] = R; im.data[j + 1] = G; im.data[j + 2] = B; im.data[j + 3] = v * 255;
+    }
+    octx.putImageData(im, x0, y0);
+    const f = (k + 1) / tiles.length, el = (performance.now() - t0) / 1000;
+    $('bar').firstElementChild.style.width = (f * 100) + '%';
+    msg(`Elaborazione: ${Math.round(f * 100)}% — mancano circa ${Math.max(0, Math.round(el / f - el))} s`);
+    await new Promise(r => setTimeout(r, 0));
+  }
+  msg('Preparo il file PNG…');
+  out.toBlob(blob => {
+    if (!blob) { msg("Immagine troppo grande per questo browser: prova con Chrome o Edge."); $('go').disabled = false; return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname + '_filigrana.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    msg(`Fatto: ${fname}_filigrana.png (${(blob.size / 1e6).toFixed(1)} MB).`);
+    $('go').disabled = false;
+  }, 'image/png');
+};
+
+buildControls();
+</script>
+<script>window.AK_APP="filigrana"</script><script src="../comune/guida.js"></script>
+</body>
+</html>
