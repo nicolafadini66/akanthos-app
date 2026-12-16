@@ -8,7 +8,7 @@ const APPS=[
  {id:'cantieri',nome:'Cantieri',url:G+'akanthos-app/cantieri/',dove:'PC',cosa:'Ogni lavoro dalla richiesta alla fattura'},
  {id:'presenze',nome:'Presenze cantiere',url:G+'akanthos-app/presenze/',dove:'telefono e PC',cosa:'Ore del giorno; statini e conteggi dal PC'},
  {id:'taccuino',nome:'Taccuino di scavo',url:G+'taccuino/',dove:'telefono e PC',cosa:'Schede US/USM degli scavi'},
- {id:'sondaggi',nome:'Taccuino sondaggi',url:G+'taccuino-sondaggi/',dove:'telefono e PC',cosa:'Trincee, US e sezioni'},
+ {id:'sondaggi',nome:'Taccuino sondaggi',url:G+'Taccuino-Sondaggi/',dove:'telefono e PC',cosa:'Trincee, US e sezioni'},
  {id:'matrix',nome:'Matrix di Harris',url:'https://claude.ai/artifact/D9NCupXzAzTCvq2UoEGSQy',dove:'PC',cosa:'Matrix dai rapporti stratigrafici'},
  {id:'foto',nome:'Rinomina foto di scavo',url:'https://claude.ai/artifact/Vts4Jwzc4aJYaimLSihNcb',dove:'PC',cosa:'Rinomina le foto leggendo la lavagna'},
  {id:'filigrana',nome:'Filigrana planimetrie',url:G+'akanthos-app/filigrana/',dove:'PC',cosa:'Materico per le planimetrie da ortofoto'},
