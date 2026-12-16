@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 26 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 27 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bMod">Modelli offerta</button>
   <button id="bNew">+ Nuovo cantiere</button>
@@ -763,7 +763,7 @@ async function paginaModelli(){if(!root)return;cur=null;const M=$('#main'),cfg=a
    <div class="card"><h3 style="margin-top:0">Tendine nel documento</h3><p class="mut" style="margin-top:0">Valori separati da punto e virgola.</p>
      <div class="grid">${Object.keys(cfg.tendine).map(t=>`<div><label class="f">${TENDNOMI[t]}</label><input id="m_t_${t}" value="${esc(cfg.tendine[t].join('; '))}"></div>`).join('')}</div></div>
    <div class="card"><h3 style="margin-top:0">Dati di Akanthos per i moduli</h3><p class="mut" style="margin-top:0">Servono a compilare patto di integrità, conto dedicato, autocertificazioni e accettazioni. Restano solo su E: (file «${DATI_FILE}» in AKANTHOS), non vanno online.</p>
-     <div class="grid">${DATI_CAMPI.map(([k,l])=>`<div><label class="f" for="da_${k}">${l}</label><input id="da_${k}" value="${esc((DA0||{})[k]||'')}"></div>`).join('')}</div>
+     <div class="grid">${DATI_CAMPI.map(([k,l,t])=>t==='area'?`<div style="grid-column:1/-1"><label class="f" for="da_${k}">${l}</label><textarea id="da_${k}" rows="4" style="width:100%">${esc((DA0||{})[k]||'')}</textarea></div>`:`<div><label class="f" for="da_${k}">${l}</label><input id="da_${k}" value="${esc((DA0||{})[k]||'')}"></div>`).join('')}</div>
      <button id="daSave" class="pr" style="margin-top:8px">Salva i dati di Akanthos</button></div>
    <div class="card"><p style="margin:0">Testi degli articoli, intestazione o impaginazione: <button id="mApri">Mostra i file dei modelli</button></p><p class="mut" id="mPath" style="margin-bottom:0"></p></div>`;
   $('#mSave').onclick=async()=>{const L=id=>$('#'+id).value.split('\n').map(s=>s.trim()).filter(Boolean);
@@ -926,7 +926,11 @@ async function proponiDatiAtto(c,trovati){if(!trovati.length)return;
 const DATI_FILE='DATI AKANTHOS.json';
 const DATI_CAMPI=[['ragione','Ragione sociale'],['sedeVia','Sede – via'],['sedeCivico','Sede – n. civico'],['sedeCap','Sede – CAP'],['sedeComune','Sede – comune'],['sedeProv','Sede – provincia (sigla)'],['cf','Codice fiscale società'],['piva','Partita IVA'],['pec','PEC'],['email','E-mail'],['tel','Telefono'],
   ['lrNome','Legale rappresentante – nome'],['lrCognome','Legale rappresentante – cognome'],['lrQualita','In qualità di'],['lrNatoA','Nato a'],['lrNatoIl','Nato il (gg/mm/aaaa)'],['lrCf','Codice fiscale personale'],['lrResComune','Residente a'],['lrResVia','Residenza – via e n.'],
-  ['banca','Banca del conto dedicato'],['agenzia','Agenzia / filiale'],['conto','Numero di conto'],['iban','IBAN'],['luogo','Luogo per «luogo e data»']];
+  ['banca','Banca del conto dedicato'],['agenzia','Agenzia / filiale'],['conto','Numero di conto'],['iban','IBAN'],['luogo','Luogo per «luogo e data»'],
+  ['cell','Cellulare'],['sito','Sito'],['cciaa','CCIAA (provincia)'],['rea','REA'],['ateco','Codice ATECO'],['capitale','Capitale sociale'],['artigiana','Iscrizione impresa artigiana'],
+  ['inpsPos','INPS – posizione'],['inpsMatr','INPS – matricola del dichiarante'],['inpsSede','INPS – sede competente'],['inailCod','INAIL – codice ditta'],['inailPat','INAIL – PAT'],['inailSede','INAIL – sede competente'],['ccnl','CCNL applicato'],
+  ['abi','ABI'],['cab','CAB'],['lrResCap','Residenza – CAP'],
+  ['delegati','Persone delegate sul conto dedicato (una per riga: Cognome Nome; nato a; il; C.F.; residente a; in qualità di)','area']];
 let DATI_AK=null;
 async function datiLoad(){if(DATI_AK)return DATI_AK;try{DATI_AK=JSON.parse(await readText(root,DATI_FILE)||'{}')}catch{DATI_AK={}}return DATI_AK}
 async function datiSave(){await writeFile(root,DATI_FILE,JSON.stringify(DATI_AK,null,1))}
@@ -946,9 +950,9 @@ function campoPer(prima,dopo,st){const p=prima.toLowerCase().replace(/\s+/g,' ')
   if(fine(/\bil$/)&&st.ultimo==='lrNatoA')return'lrNatoIl';if(fine(/\ba$/)&&st.ultimo==='lrNatoIl')return'lrNatoA';
   if(fine(/residente\s+(a|in)$/))return'lrResComune';
   if(fine(/in qualit[aà]\s*(di)?$/))return'lrQualita';
-  if(fine(/(impresa|societ[aà]|ditta|operatore economico|ragione sociale( completa dell'azienda)?\)?)\s*(denominat\w*)?:?$/)){st.az=true;return'ragione'}
+  if(fine(/(impresa|societ[aà]|ditta|operatore economico|ragione sociale( completa dell[’']azienda)?\)?)\s*(denominat\w*)?:?$/)){st.az=true;return'ragione'}
   if(fine(/sede( legale| sociale)?\s*(in|:)?$/)){st.az=true;return /^prov/.test(q)?'sedeComune':'sede'}
-  if(fine(/sede legale e dell'unit[aà] produttiva.*\)$/))return'sede';
+  if(fine(/sede legale e dell[’']unit[aà] produttiva.*\)$/))return'sede';
   if(fine(/\bprov\.?$/))return'sedeProv';if(fine(/\bcap$/))return'sedeCap';
   if(fine(/\bvia(\/piazza)?$/))return st.ultimo==='lrResComune'?'lrResVia':'sedeVia';
   if(fine(/\bn\.?$/)&&st.ultimo==='sedeVia')return'sedeCivico';
@@ -956,21 +960,32 @@ function campoPer(prima,dopo,st){const p=prima.toLowerCase().replace(/\s+/g,' ')
   if(fine(/(codice fiscale|cod\.\s*fisc\.?|c\.\s*f\.?)\s*:?$/))return /\bsig\b|delegat/i.test(p+' '+(st.par||''))?null:(st.az?'cf':'lrCf');
   if(fine(/(pec|posta elettronica certificata)\s*:?$/))return'pec';if(fine(/e-?mail\s*:?$/))return'email';if(fine(/\btel\w*\.?\s*:?$/))return'tel';
   if(fine(/iban\s*:?$/))return'iban';if(fine(/conto corrente n\.?$/))return'conto';if(fine(/agenzia$/))return'agenzia';if(fine(/(banca|poste italiane s\.p\.a\.)$/))return'banca';
+  if(fine(/matricola( inps)?( n\.?)?\s*:?$/))return'inpsMatr';if(fine(/(posizione|matricola azienda)( inps)?( n\.?)?\s*:?$/)&&/inps/.test(p.slice(-40)))return'inpsPos';
+  if(fine(/(codice ditta|codice cliente)( inail)?( n\.?)?\s*:?$/))return'inailCod';if(fine(/\bp\.?a\.?t\.?( n\.?)?\s*:?$/))return'inailPat';
+  if(fine(/sede (inps|i\.n\.p\.s\.)( competente)?( di)?\s*:?$/))return'inpsSede';if(fine(/sede (inail|i\.n\.a\.i\.l\.)( competente)?( di)?\s*:?$/))return'inailSede';
+  if(fine(/(c\.?c\.?n\.?l\.?|contratto collettivo)( applicato)?\s*:?$/))return'ccnl';if(fine(/\br\.?e\.?a\.?( n\.?)?\s*:?$/))return'rea';
+  if(fine(/\bateco\s*:?$/))return'ateco';if(fine(/capitale sociale( di)?( euro| €)?\s*:?$/))return'capitale';
+  if(fine(/(c\.?c\.?i\.?a\.?a\.?|camera di commercio)( di)?\s*:?$/))return'cciaa';if(fine(/cellulare\s*:?$/))return'cell';
+  if(fine(/\babi\s*:?$/))return'abi';if(fine(/\bcab\s*:?$/))return'cab';
   if(fine(/c\.?\s*i\.?\s*g\.?\s*:?$/))return'cig';if(fine(/c\.?\s*u\.?\s*p\.?\s*:?$/))return'cup';
   if(fine(/(oggetto|appalto)\s*:?\s*["“«]?$/))return'oggetto';
   if(fine(/luogo e data\s*:?$/)||/^\(?luogo e data/.test(q))return'luogoData';
   return null}
 /* compila il testo XML di un documento; restituisce il nuovo XML e cosa ha scritto */
 const UNA_VOLTA=new Set(['nomeCompleto','lrNome','lrCognome','lrNatoA','lrNatoIl','lrCf','lrResComune','lrResVia','conto','banca','agenzia','iban']);
-function compilaXml(xml,odt,V){const st={ultimo:null,az:false,usati:new Set()},fatti=[],vuoti={n:0};
+function compilaXml(xml,odt,V){const st={ultimo:null,az:false,usati:new Set(),dlg:String(V.delegati||'').split(/\n/).map(r=>r.split(';').map(x=>x.trim())).filter(r=>r[0])},fatti=[],vuoti={n:0};
   const reP=odt?/<text:(p|h)\b[^>]*>[\s\S]*?<\/text:\1>/g:/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g;
   const out=xml.replace(reP,par=>{
     const tok=[];const reT=odt?/(<[^>]+>)|([^<]+)/g:/(<w:t\b[^>]*>)([^<]*)(<\/w:t>)|(<[^>]+>)|([^<]+)/g;let m;
     if(odt){while((m=reT.exec(par)))tok.push(m[1]?{tag:m[1]}:{txt:xun(m[2])})}
     else{while((m=reT.exec(par))){if(m[1])tok.push({tag:m[1]},{txt:xun(m[2])},{tag:m[3]});else if(m[4])tok.push({tag:m[4]});else tok.push({tag:m[5]})}}
     const T=tok.filter(t=>'txt' in t);let plain='';const off=[];for(const t of T){off.push(plain.length);plain+=t.txt}
+    const dl=/\bsig\b|\bsig\.ra?\b/i.test(plain)&&st.dlg&&st.dlg.length?st.dlg.shift():null;
     st.par=plain;const reB=/[_]{3,}|[.…]{4,}|…{2,}|(?:\.\s?){4,}/g;let b,prev=0,cambi=[];
     while((b=reB.exec(plain))){const lab=plain.slice(Math.max(prev,b.index-90),b.index);const k=campoPer(lab,plain.slice(b.index+b[0].length,b.index+b[0].length+30),st);
+      if(dl){const lb=plain.slice(Math.max(prev,b.index-40),b.index).toLowerCase();prev=b.index+b[0].length;
+        const dk=/sig\.?r?a?\.?\s*$/.test(lb)?0:/nat[oa]\s+(a|in)\s*$/.test(lb)?1:/\bil\s*$/.test(lb)?2:/(c\.\s*f\.?|codice fiscale)\s*:?$/.test(lb)?3:/residente\s+(a|in)\s*$/.test(lb)?4:/qualit[aà]\s*(di)?[.\s]*$/.test(lb)?5:-1;
+        if(dk<0||!dl[dk]){vuoti.n++;continue}cambi.push({s:b.index,e:b.index+b[0].length,v:' '+dl[dk]+' '});fatti.push('delegati');continue}
       prev=b.index+b[0].length;
       /* i dati personali e del conto si scrivono una volta sola: le ripetizioni (secondo conto, persone delegate) restano da fare a mano */
       if(k&&UNA_VOLTA.has(k)&&st.usati.has(k)){vuoti.n++;continue}
