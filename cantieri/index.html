@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 30 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 31 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bMod">Modelli offerta</button>
   <button id="bNew">+ Nuovo cantiere</button>
@@ -1238,10 +1238,18 @@ async function tCons(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,p
   if(!ch)return;
   const files=[];for await(const [n,e] of ch.entries())if(e.kind==='file')files.push(n);
   const has=re=>files.some(n=>re.test(n));
-  const items=[['Relazione in PDF',files.some(n=>/relazione.*\.pdf$/i.test(n)&&!/trasmission/i.test(n))],['Lettera di trasmissione',has(/trasmission/i)],['Ricevute PEC salvate qui (accettazione e consegna)',has(/accettazion/i)&&has(/consegna\.pdf$|avvenuta consegna|ricevuta/i)],...(usaOneDrive(c)?[['Collegamento OneDrive nella lettera',!!c.onedrive&&!!(c.tras&&c.tras.conLink)]]:[]),['Report ARCHEODB',has(/archeodb|report intervento/i)]];
-  for(const s of SUB_C){const d=await tryDir(ch,s);const k=d?await count(d):{f:0};items.push([s,k.f>0,k.f])}
+  let linkInLettera=!!(c.tras&&c.tras.conLink&&c.onedrive);
+  if(!linkInLettera&&usaOneDrive(c))for(const n of files.filter(n=>/trasmission/i.test(n)&&/\.pdf$/i.test(n))){try{const t=await (await (await ch.getFileHandle(n)).getFile()).text();if(/1drv\.ms|onedrive\.live|sharepoint\.com/i.test(t)){linkInLettera=true;break}}catch{}}
+  const items=[['Relazione in PDF',files.some(n=>/relazione.*\.pdf$/i.test(n)&&!/trasmission/i.test(n))],['Lettera di trasmissione',has(/trasmission/i)],['Report ArcheoDB',has(/archeodb|report intervento/i)],
+    ...(usaOneDrive(c)?[['Collegamento OneDrive nella lettera',linkInLettera]]:[]),['Ricevute PEC salvate qui (accettazione e consegna), dopo l\'invio',has(/accettazion/i)&&has(/consegna\.pdf$|avvenuta consegna|ricevuta/i),null,'dopo']];
+  /* le sottocartelle non sono obbligatorie: ogni consegna è diversa. Schede e sezioni valgono anche come PDF nella cartella principale */
+  const SUBRX={'SCHEDE ED ELENCHI':/schede|elenco|elenchi/i,'SEZIONI':/sezion/i,'TAVOLE':/tavol|planimetri/i,'FOTO':/^foto/i};
+  const altre=[];for await(const [n,e] of ch.entries())if(e.kind==='directory'&&!SUB_C.some(x=>x.toLowerCase()===n.toLowerCase()))altre.push(n);
+  for(const s of SUB_C){let d=null;for await(const [n,e] of ch.entries())if(e.kind==='directory'&&n.toLowerCase()===s.toLowerCase())d=e;const k=d?await count(d):{f:0};
+    const sciolti=SUBRX[s]?files.filter(n=>SUBRX[s].test(n)).length:0;items.push([s,k.f+sciolti>0,k.f+sciolti,'fac'])}
+  for(const a of altre){const d=await tryDir(ch,a);const k=d?await count(d):{f:0};items.push([a,k.f>0,k.f,'fac'])}
   const tot=await count(ch);
-  $('#chk').innerHTML=`<table><tbody>${items.map(([t,ok,n])=>`<tr><td>${esc(t)}</td><td>${ok?`<span class="ok">✓</span> ${n!=null?n+' file':''}`:(t==='MATRIX'||t==='IMMAGINI'?'<span class="mut">vuota (facoltativa)</span>':'<span class="no">manca</span>')}</td></tr>`).join('')}</tbody></table>
+  $('#chk').innerHTML=`<table><tbody>${items.map(([t,ok,n,tipo])=>`<tr><td>${esc(t)}</td><td>${ok?`<span class="ok">✓</span> ${n!=null?n+' file':''}`:tipo==='fac'?'<span class="mut">— (facoltativa)</span>':tipo==='dopo'?'<span class="mut">dopo l\'invio</span>':'<span class="no">manca</span>'}</td></tr>`).join('')}</tbody></table>
    <p>Totale: <b>${tot.f} file, ${mb(tot.b)}</b>.</p>`}
 
 async function copyInto(dest,subs,after){let src;try{src=await showOpenFilePicker({id:'akF',multiple:true,startIn:root})}catch{return}
