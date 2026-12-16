@@ -81,12 +81,13 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 23 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 25 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bMod">Modelli offerta</button>
   <button id="bNew">+ Nuovo cantiere</button>
   <button id="bImp">Importa dalle cartelle</button>
   <button id="bRub">Rubrica</button>
+  <button id="bAss" title="Mostra o nasconde la spiegazione di ogni pagina">Assistente</button>
   <div id="conn"></div>
 </header>
 <div id="app">
@@ -136,8 +137,8 @@ const STV5={'da iniziare':'affidato','incerto':'preventivo','finito':'consegnato
 const stOf=c=>STATI.includes(c.stato)?c.stato:(STV5[c.stato]||'preventivo');
 const stTag=c=>{const v=stOf(c);return `<span class="tag st" style="background:${STCOL[v]};border-color:${STCOL[v]}">${v}</span>`};
 const TIPI=['controllo in corso d\'opera','sondaggi preventivi','scavo archeologico','lettura carotaggi','rilievo','altro'];
-const SUB_F=['SOPRINTENDENZA','OFFERTA E CONTRATTO','STATINI','FATTURE','DA ICLOUD','FOTO','VOLI E ORTOFOTO','SCHEDE US','SEZIONI','PLANIMETRIE','REPORT','MATRIX','ELENCHI','DATI','STESURA RELAZIONE'];
-const SUB_A=['SOPRINTENDENZA','OFFERTA E CONTRATTO','DOCUMENTI DI PROGETTO','CORRISPONDENZA'];
+const SUB_F=['SOPRINTENDENZA','AFFIDAMENTO','OFFERTA E CONTRATTO','STATINI','FATTURE','DA ICLOUD','FOTO','VOLI E ORTOFOTO','SCHEDE US','SEZIONI','PLANIMETRIE','REPORT','MATRIX','ELENCHI','DATI','STESURA RELAZIONE'];
+const SUB_A=['SOPRINTENDENZA','AFFIDAMENTO','OFFERTA E CONTRATTO','DOCUMENTI DI PROGETTO','CORRISPONDENZA'];
 const SUB_P=SUB_A;
 const MOD_DIR='DOCUMENTI GARE';
 const SUB_C=['FOTO','IMMAGINI','SCHEDE ED ELENCHI','SEZIONI','TAVOLE','MATRIX'];
@@ -494,6 +495,71 @@ function scaricaIcs(){const ev=[],st=new Date().toISOString().replace(/[-:]/g,''
 
 /* ---------- scheda ---------- */
 function renderAll(){connBar();renderList();renderMain()}
+/* ---------- assistente: spiegazione di ogni pagina (si accende e si spegne dal pulsante in alto) ---------- */
+const AIUTO={
+ dafare:{t:'Pagina «Da fare»: cosa ti aspetta',h:`<p>È la pagina iniziale: riassume <b>cosa c'è da fare oggi</b> in tutti i cantieri. Clicca su una riga per aprire quel cantiere.</p>
+  <ul><li><b>Relazioni da consegnare</b> e <b>preventivi da sollecitare</b> (inviati da più di 30 giorni senza risposta).</li>
+  <li><b>Accordi quadro</b> vicini alla scadenza o quasi esauriti.</li>
+  <li><b>Taccuini</b>: cantieri tuoi senza Taccuino collegato, o fermi da 30 giorni.</li>
+  <li><b>Giornate da fatturare</b> (da Presenze): puoi nasconderle con «Nascondi».</li></ul>
+  <p>In alto: <b>Accesso alle app</b> (un PIN per Presenze e Taccuini) · <b>Salva copia degli archivi</b> (una volta alla settimana) · <b>Scadenze nel Calendario</b> (file da aprire con il Calendario).</p>
+  <details><summary><b>Quale app uso, e quando?</b></summary><table class="aqt" style="margin-top:6px">
+  <tr><td>Arriva una richiesta di preventivo</td><td><b>Cantieri</b> → + Nuovo cantiere → scheda <b>Preventivo</b> → «Crea l'offerta in Writer»</td></tr>
+  <tr><td>Arriva l'affidamento (PEC o mail)</td><td><b>Cantieri</b> → scheda <b>Posta</b> → trascina la mail: gli allegati vanno in AFFIDAMENTO e i dati nella scheda</td></tr>
+  <tr><td>Sei in cantiere: ore e giornate</td><td><b>Presenze cantiere</b> dal telefono</td></tr>
+  <tr><td>Sei in cantiere: schede US e sezioni</td><td><b>Taccuino di scavo</b> (scavi) o <b>Taccuino sondaggi</b> (trincee e controlli), dal telefono</td></tr>
+  <tr><td>Foto dal telefono</td><td>Cartella <b>_DA IPHONE-IPAD</b> del cantiere sul NAS: la sincronizzazione le porta su E: in FOTO\\00_DA RINOMINARE</td></tr>
+  <tr><td>Rinominare le foto con la lavagna</td><td>App <b>Rinomina foto di scavo</b></td></tr>
+  <tr><td>Statini e conto per il cliente</td><td><b>Presenze cantiere</b> dal PC</td></tr>
+  <tr><td>Fattura</td><td>WEBDESK; poi in <b>Cantieri</b> → Dati → Fatturazione (o Presenze → contabilizza)</td></tr>
+  <tr><td>Matrix di Harris</td><td>Dal Taccuino o dall'app <b>Matrix</b></td></tr>
+  <tr><td>Relazione e consegna</td><td>Claude per la stesura; <b>Cantieri</b> → <b>Consegna Soprintendenza</b> per la cartella e la PEC</td></tr>
+  <tr><td>Copia sul NAS</td><td>Automatica ogni 2 ore; a mano con SINCRONIZZA E-NAS</td></tr></table></details>`},
+ modelli:{t:'Modelli di offerta',h:`<p>Qui cambi le <b>voci fisse</b> delle offerte senza aprire Writer: elenchi «comprensiva / non comprensiva di», prezzi proposti e valori delle tendine. Una voce per riga, poi <b>Salva i modelli</b>.</p>
+  <p>Valgono per le offerte create <b>da adesso</b>. Testi degli articoli, intestazione e firme si cambiano aprendo i file Writer in AKANTHOS\\PREVENTIVO_AKANTHOS_CLAUDE.</p>`},
+ 'tab:dati':{t:'Scheda Dati',h:`<p>L'anagrafica del cantiere: <b>committente, località, tipo di intervento, chi lo segue</b> (FADINI o di altri), stato e date.</p>
+  <ul><li><b>Stato</b>: preventivo → affidato → in corso → chiuso, relazione da fare → consegnato.</li>
+  <li><b>Fatturazione</b>: segna le fatture emesse (numero, data, statini, importo); vedi il residuo da fatturare rispetto all'affidato.</li>
+  <li>I dati dell'affidamento (CIG, CUP, importo, RUP) li compila da sola la scheda <b>Posta</b> quando trascini la determina.</li></ul>`},
+ 'tab:prev':{t:'Scheda Preventivo',h:`<ol><li>Scegli il <b>modello di offerta</b>: Ente pubblico (tabella ANA, come Ex IPSIA), Ente a giornata (come Cattolica) o Privato (come Forlimpopoli).</li>
+  <li>Controlla committente, indirizzo, «alla c.a.», tipo di intervento e Soprintendenza.</li>
+  <li>Togli la spunta alle voci che non vuoi e aggiungi quelle in più solo per questa offerta.</li>
+  <li>Premi <b>Crea l'offerta in Writer</b>: il file va in OFFERTA E CONTRATTO con il nome della cartella + _OFFERTA.</li>
+  <li>Aprilo in Writer: le voci in grigio sono <b>tendine</b> (doppio clic). Poi <b>File → Esporta come PDF</b>.</li></ol>
+  <p>Per cambiare le voci di tutte le offerte: pulsante <b>Modelli offerta</b> in alto.</p>`},
+ 'tab:pres':{t:'Scheda Presenze',h:`<p>Collega il cantiere a <b>Presenze cantiere</b>, l'app delle ore. Si fa una volta, quando arriva l'affidamento.</p>
+  <ol><li>Se ti propone un cantiere simile già in Presenze, collegalo; altrimenti premi <b>Invia a Presenze</b>.</li>
+  <li>Passano a Presenze: nome, committente, tariffe e dati per la fattura (CIG, CUP, determina).</li></ol>
+  <p>Le ore si segnano poi <b>dal telefono in Presenze</b>; statini e conto per il cliente si fanno in Presenze dal PC. Le tariffe dei contratti già fatti non cambiano.</p>`},
+ 'tab:tac':{t:'Scheda Taccuino',h:`<p>Collega il cantiere allo scavo del <b>Taccuino di scavo</b> (US e USM) o del <b>Taccuino sondaggi</b> (trincee e sezioni). Solo per i cantieri in cui vai tu.</p>
+  <ol><li>Se c'è già, premi «collega a …»; se manca, <b>Crea</b>: lo trovi subito nella tendina del Taccuino sul telefono.</li>
+  <li>Qui vedi quante schede ci sono e quando è stata scritta l'ultima.</li></ol>
+  <p>Se in cantiere va un collaboratore e tu fai solo la fattura: <b>Non ci vado io</b> (Presenze resta attiva).</p>`},
+ 'tab:posta':{t:'Scheda Posta',h:`<p><b>Posta in arrivo</b>: trascina nel riquadro tratteggiato la mail (anche PEC) salvata come .eml, oppure gli allegati.</p>
+  <ul><li>Con <b>«Riconosci e smista da solo»</b>: determina, lettera e contratto vanno in <b>AFFIDAMENTO</b>; i moduli da compilare in <b>AFFIDAMENTO\\DA COMPILARE</b>; le note della Soprintendenza in <b>SOPRINTENDENZA</b>; tavole e relazioni di progetto in <b>DOCUMENTI DI PROGETTO</b>; la mail in <b>CORRISPONDENZA</b>.</li>
+  <li>I file firmati <b>.p7m</b> vengono aperti: accanto trovi il PDF leggibile.</li>
+  <li>Dalla determina legge <b>CIG, CUP, importo, RUP e data</b> e ti chiede se scriverli nella scheda: controlla sempre sull'atto.</li></ul>
+  <p>Da Thunderbird: trascina la mail in una cartella o sul riquadro, oppure File → Salva come. <b>Posta in uscita</b>: prepara report e consegne con gli allegati del cantiere; l'invio lo fai tu.</p>`},
+ 'tab:cart':{t:'Scheda Cartelle',h:`<p>Crea e controlla le <b>cartelle standard</b> del cantiere su E: (AFFIDAMENTO, SOPRINTENDENZA, OFFERTA E CONTRATTO, FOTO, SCHEDE US, SEZIONI, REPORT…). Usala all'avvio del cantiere e quando cambi «chi lo segue» (la cartella va in 00_RELAZIONI FADINI o in LAVORI dell'anno).</p>`},
+ 'tab:cons':{t:'Scheda Consegna Soprintendenza',h:`<p>Prepara la <b>cartella di consegna</b> per la SABAP: relazione, schede, foto, tavole, report ARCHEODB e lettera di trasmissione, divisi in sottocartelle. Poi la carichi su OneDrive e mandi la PEC al protocollo dalla scheda <b>Posta</b> (tipo «Consegna relazione»).</p>`},
+ 'tab:nas':{t:'Scheda Copia su NAS',h:`<p>Copia subito questo cantiere sul NAS, senza aspettare la sincronizzazione automatica (che parte comunque ogni 2 ore). Dal NAS non si cancella mai niente.</p>`},
+ 'tab:pass':{t:'Dati per il socio',h:`<p>Il cantiere lo segue un socio: qui raccogli i dati e i documenti da passargli in una cartella sola. Dei cantieri dei soci non serve tenere altro.</p>`},
+ rubrica:{t:'Rubrica',h:`<p>I contatti di committenti, RUP, funzionari della Soprintendenza e colleghi. Servono per «alla c.a.» nelle offerte e per i destinatari nella scheda Posta.</p>`}};
+let assistOn=true;try{assistOn=localStorage.getItem('ct-assist')!=='no'}catch{}
+function chiaveAiuto(){const M=$('#main');if(!M)return null;if($('#tb'))return 'tab:'+tab;const h=(M.querySelector('h2')||{}).textContent||'';
+  if(/^Da fare/.test(h))return 'dafare';if(/^Modelli di offerta/.test(h))return 'modelli';if(/^Rubrica/.test(h))return 'rubrica';return null}
+function mettiAiuto(){const k=chiaveAiuto(),M=$('#main');const old=$('#aiuto');
+  if(!assistOn||!k||!AIUTO[k]){if(old)old.remove();return}
+  if(old&&old.dataset.k===k)return;if(old)old.remove();
+  const a=AIUTO[k],box=document.createElement('details');box.id='aiuto';box.dataset.k=k;box.open=true;
+  box.style.cssText='background:#fff8e8;border:1px solid #e8d3a6;border-left:5px solid #c9a14a;border-radius:8px;padding:8px 14px;margin:10px 0;font-size:13.5px';
+  box.innerHTML=`<summary style="cursor:pointer;font-weight:700">💡 ${a.t} <span class="mut" style="font-weight:400">(clic per chiudere)</span></summary><div style="margin-top:6px">${a.h}</div>`;
+  const tabs=M.querySelector('.tabs');if(tabs)tabs.after(box);else{const first=M.firstElementChild;first?first.after(box):M.prepend(box)}}
+new MutationObserver(()=>mettiAiuto()).observe(document.getElementById('main')||document.body,{childList:true});
+function bottoneAssistente(){const b=$('#bAss');if(b){b.textContent=assistOn?'Assistente: acceso':'Assistente: spento';b.classList.toggle('pr',false)}}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='bAss'){assistOn=!assistOn;try{localStorage.setItem('ct-assist',assistOn?'si':'no')}catch{};bottoneAssistente();mettiAiuto()}});
+setTimeout(bottoneAssistente,0);
+
 function renderMain(){const c=C();
   if(!root){$('#main').innerHTML=`<div class="empty"><div><h2>Collega la cartella AKANTHOS</h2><p>Scegli una volta la cartella <b>AKANTHOS</b> sul disco esterno (E:). L'elenco dei cantieri viene salvato lì, nel file «${DBFILE}», e va sul NAS con il resto.</p><p class="mut">Se la lettera del disco cambia non importa: l'app ricorda la cartella, ti chiede solo il permesso.</p><button class="pr" id="go1">Collega cartella AKANTHOS</button></div></div>`;$('#go1').onclick=pickRoot;return}
   if(!c){daFare();return}
@@ -798,14 +864,75 @@ function infoMail(P){const inner=(P.parts.concat(...P.parts.map(x=>x.parts))).fi
   return {pec:!!inner,da:hdec(M.H.from||''),oggetto:hdec(M.H.subject||P.H.subject||'(senza oggetto)').replace(/^POSTA CERTIFICATA:\s*/i,''),data:iso}}
 const safe=s=>String(s).replace(/[\\/:*?"<>|\r\n\t]/g,' ').replace(/\s+/g,' ').trim().slice(0,90);
 async function uniq(dir,name){const m=name.match(/^(.*?)(\.[^.]*)?$/);let n=name,i=2;while(true){try{await dir.getFileHandle(n);n=`${m[1]} (${i++})${m[2]||''}`}catch{return n}}}
-async function archivia(c,files,destName){const p=pathOf(c),d=await dirAt(root,p,true),dest=await d.getDirectoryHandle(destName,{create:true});const log=[];
+/* ---------- posta: smistamento automatico, .p7m e lettura della determina ---------- */
+const CART_AFF='AFFIDAMENTO',CART_COMP='AFFIDAMENTO\\DA COMPILARE';
+/* cartella giusta per un allegato, dal nome del file, dall'oggetto e dal mittente della mail */
+function classifica(nome,mail){const n=nome.toLowerCase(),o=((mail&&mail.oggetto)||'').toLowerCase(),da=((mail&&mail.da)||'').toLowerCase();
+  const ext=(n.replace(/\.p7m$/,'').match(/\.([a-z0-9]+)$/)||[])[1]||'';
+  if(/^(daticert|smime|postacert)/.test(n))return null;
+  const sabap=/sabap|soprintend|cultura\.gov|beniculturali|mic\.gov/.test(da+' '+n);
+  if(/modul|^mod[ ._]|dichiaraz|patto|integrit|tracciabil|flussi|conto.{0,12}dedicat|autocertific|dgue|accettazion|compilar|allegato\s*[a-z0-9]?\b.*(dich|mod)/.test(n)||(['doc','docx','odt','rtf','xls','xlsx','ods'].includes(ext)&&!sabap))return CART_COMP;
+  if(sabap&&!/determin|contratt|lettera.?commerc/.test(n))return 'SOPRINTENDENZA';
+  if(/determin|^det[ _\-]|provvediment|decreto|contratt|lettera.?commerc|lettera.?d.?incaric|incaric|affidament|ordin|buono|aggiudic|accordo|convenzion|capitolat|disciplinar/.test(n))return CART_AFF;
+  if(/tav|planimetr|progett|relazione.?tecnic|cronoprogr|computo|elaborat|sezion/.test(n)||['dwg','dxf','3dm'].includes(ext))return 'DOCUMENTI DI PROGETTO';
+  if(/determin|affidament|incaric|aggiudic|ordin|contratt|lettera commerciale/.test(o)&&ext==='pdf')return CART_AFF;
+  return 'CORRISPONDENZA'}
+/* contenuto di un file firmato .p7m (CMS/PKCS#7): il documento originale */
+function unp7m(u8){try{
+  if(u8[0]!==0x30){const t=new TextDecoder('latin1').decode(u8).replace(/-----[^-]+-----/g,'').replace(/\s+/g,'');if(/^[A-Za-z0-9+/=]+$/.test(t))u8=Uint8Array.from(atob(t),ch=>ch.charCodeAt(0));else return null}
+  const rd=(p)=>{const tag=u8[p];let l=u8[p+1],h=2;if(l===0x80)return{tag,hl:2,len:-1,p};if(l&0x80){const k=l&0x7f;l=0;for(let i=0;i<k;i++)l=l*256+u8[p+2+i];h=2+k}return{tag,hl:h,len:l,p}};
+  const kids=(n)=>{const out=[];let q=n.p+n.hl;const end=n.len<0?Infinity:n.p+n.hl+n.len;while(q<end&&q<u8.length){if(n.len<0&&u8[q]===0&&u8[q+1]===0)break;const c=rd(q);out.push(c);q=c.len<0?skip(c):q+c.hl+c.len}return out};
+  const skip=(n)=>{if(n.len>=0)return n.p+n.hl+n.len;let q=n.p+n.hl;while(!(u8[q]===0&&u8[q+1]===0)){const c=rd(q);q=skip(c)}return q+2};
+  const octets=(n)=>{if(!(n.tag&0x20))return u8.slice(n.p+n.hl,n.p+n.hl+n.len);const parts=kids(n).map(octets);const L=parts.reduce((a,b)=>a+b.length,0),o=new Uint8Array(L);let i=0;for(const x of parts){o.set(x,i);i+=x.length}return o};
+  const ci=rd(0),ciK=kids(ci);const sd=kids(ciK[1])[0];const sdK=kids(sd);const eci=sdK[2];const eciK=kids(eci);if(eciK.length<2)return null;
+  const inner=kids(eciK[1])[0];const out=octets(inner);return out.length?out:null}catch{return null}}
+/* testo di un PDF (pdf.js caricato solo quando serve) */
+let PDFJS=null;
+async function testoPdf(u8){try{if(!PDFJS){PDFJS=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');PDFJS.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs'}
+  const doc=await PDFJS.getDocument({data:u8.slice()}).promise;let t='';for(let i=1;i<=Math.min(doc.numPages,8);i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();t+=tc.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')+'\n'}return t}catch{return ''}}
+/* dati dell'affidamento letti dal testo della determina o della lettera */
+function datiAtto(t){t=t.replace(/\s+/g,' ');const g=re=>{const m=re.exec(t);return m?m[1].trim():''};
+  const num=g(/determin\w*\s+(?:dirigenzial\w*\s+)?(?:n\.?|nr\.?|numero)\s*([0-9]+(?:\/[0-9]{2,4})?)/i)||g(/\bdet\.?\s*n\.?\s*([0-9]+(?:\/[0-9]{2,4})?)/i);
+  const dd=/determin\w*[^.]{0,60}?\bdel\s+(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/i.exec(t)||/\bdel\s+(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/i.exec(t);
+  /* importo dell'incarico: tra tutte le cifre in euro sceglie quella vicina ad Akanthos / affidamento / IVA esclusa, non quella dei lavori */
+  let imp='',impS=-99;const reE=/(?:€|euro)\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{2})?)/gi;let m;
+  while((m=reE.exec(t))){const pre=t.slice(Math.max(0,m.index-220),m.index).toLowerCase(),post=t.slice(m.index,m.index+90).toLowerCase();let sc=0;
+    if(/akant|affid|incaric|corrispettiv|compenso|onorari|servizio di sorveglianza|sorveglianza archeolog/.test(pre))sc+=3;
+    if(/oltre\s*(l['’]\s*)?i\.?v\.?a|\+\s*i\.?v\.?a|iva esclusa|al netto/.test(post))sc+=2;
+    if(/quadro economico|importo (complessivo )?(dei|del) lavori|importo dell['’]opera|progetto|finanziament|q\.e\./.test(pre.slice(-120)))sc-=3;
+    if(sc>impS){impS=sc;imp=m[1]}}
+  const rup=g(/(?:R\.?U\.?P\.?|Responsabile Unico del (?:Progetto|Procedimento))[^A-Z]{0,40}?((?:Dott\.?(?:ssa)?|Ing\.?|Arch\.?|Geom\.?|Avv\.?)\s*[A-Z][a-zà-ù]+(?:\s+[A-Z][a-zà-ù'’]+){1,2})/).replace(/\s+(Dirigente|Responsabile|Direttore|Funzionari\w*|Settore|Servizio|del|della)$/,'');
+  const pz=(d)=>d?`${d[3]}-${d[2].padStart(2,'0')}-${d[1].padStart(2,'0')}`:'';
+  return {impS,cig:g(/\bCIG\b[\s:.n°]*([A-Z0-9]{10})\b/i).toUpperCase(),cup:g(/\bCUP\b[\s:.n°]*([A-Z][0-9]{2}[A-Z][0-9]{11})\b/i).toUpperCase(),determina:num,dataDet:pz(dd),importo:imp,rup}}
+async function proponiDatiAtto(c,trovati){if(!trovati.length)return;
+  const v={};for(const t of trovati)for(const [k,x] of Object.entries(t.d))if(x&&!v[k]&&k!=='importo'&&k!=='impS')v[k]=x;
+  {const b=trovati.filter(t=>t.d.importo).sort((a,b)=>b.d.impS-a.d.impS)[0];if(b)v.importo=b.d.importo}
+  if(!v.cig&&!v.cup&&!v.determina&&!v.importo)return;
+  const cigTxt=[v.determina?`Det. ${v.determina}${v.dataDet?' del '+fd(v.dataDet):''}`:'',v.cig?'CIG '+v.cig:'',v.cup?'CUP '+v.cup:''].filter(Boolean).join(' – ');
+  const righe=[['cig','Atto, CIG e CUP',cigTxt,c.cig],['importo','Importo affidato (€, IVA esclusa)',v.importo,c.importo],['referente','Referente / RUP',v.rup?('RUP '+v.rup):'',c.referente],['dAff','Data dell\'affidamento',v.dataDet,c.dAff]].filter(r=>r[2]);
+  const ok=await ask2('Dati letti dall\'affidamento',`<p>Ho letto ${trovati.map(t=>'<b>'+esc(t.nome)+'</b>').join(', ')}. Spunta quello che vuoi scrivere nella scheda del cantiere:</p>
+   ${righe.map(r=>`<label style="display:block;margin:6px 0"><input type="checkbox" class="daC" data-k="${r[0]}" ${r[3]&&r[3]!==r[2]?'':'checked'}> <b>${r[1]}</b>: ${esc(r[0]==='dAff'?fd(r[2]):r[2])}${r[3]&&r[3]!==r[2]?`<br><span class="mut" style="font-size:12px">ora nella scheda: ${esc(r[0]==='dAff'?fd(r[3]):r[3])}</span>`:''}</label>`).join('')}
+   <p class="mut" style="font-size:12px">Controlla sempre sull'atto: la lettura automatica può sbagliare.</p>`);
+  if(!ok)return;document.querySelectorAll('.daC:checked').forEach(el=>{const r=righe.find(x=>x[0]===el.dataset.k);c[r[0]]=r[2]});
+  if(c.stato==='preventivo'||!c.stato){c.stato='affidato';if(!c.dAff)c.dAff=v.dataDet||oggi()}c.upd=Date.now();save();toast('Scheda aggiornata con i dati dell\'affidamento')}
+async function archivia(c,files,destName){const p=pathOf(c),d=await dirAt(root,p,true),auto=destName==='AUTO';const log=[],letti=[];
+  const cart=async nm=>dirAt(d,nm,true);
+  /* salva un allegato: se e' firmato .p7m salva anche il documento leggibile accanto */
+  const salva=async(nome,bytes,mail,prefisso)=>{const dove=auto?(classifica(nome,mail)||'CORRISPONDENZA'):destName,dir=await cart(dove),out=[];
+    const n1=await uniq(dir,(prefisso?prefisso+' - ':'')+safe(nome));await writeFile(dir,n1,bytes);out.push(dove+'\\'+n1);
+    let pdf=/\.pdf$/i.test(nome)?bytes:null;
+    if(/\.p7m$/i.test(nome)){const inner=unp7m(bytes);if(inner){const n2=await uniq(dir,(prefisso?prefisso+' - ':'')+safe(nome.replace(/\.p7m$/i,'')));await writeFile(dir,n2,inner);out.push(dove+'\\'+n2);if(/\.pdf$/i.test(n2))pdf=inner}}
+    if(pdf&&dove===CART_AFF){const t=await testoPdf(pdf);if(t)letti.push({nome:nome.replace(/\.p7m$/i,''),d:datiAtto(t)})}
+    return out};
   for(const f of files){const u8=new Uint8Array(await f.arrayBuffer());
     if(/\.eml$/i.test(f.name)){const P=parsePart(u82bin(u8)),I=infoMail(P),att=attachments(P).filter(a=>a.bytes);
-      const en=await uniq(dest,`${I.data} - ${safe(I.oggetto)}.eml`);await writeFile(dest,en,u8);const names=[];
-      for(const a of att){const an=await uniq(dest,`${I.data} - ${safe(a.name)}`);await writeFile(dest,an,a.bytes);names.push(an)}
-      log.push({...I,file:en,allegati:names,cartella:destName})}
-    else{const n=await uniq(dest,f.name);await writeFile(dest,n,u8);log.push({data:oggi(),oggetto:f.name,file:n,allegati:[],cartella:destName})}}
-  c.posta=(c.posta||[]).concat(log);save();return log}
+      const dm=await cart(auto?'CORRISPONDENZA':destName);const en=await uniq(dm,`${I.data} - ${safe(I.oggetto)}.eml`);await writeFile(dm,en,u8);const names=[];
+      for(const a of att)names.push(...await salva(a.name,a.bytes,I,I.data));
+      log.push({...I,file:en,allegati:names,cartella:auto?'smistati':destName})}
+    else{const names=await salva(f.name,u8,null,'');log.push({data:oggi(),oggetto:f.name,file:names[0],allegati:names.slice(1),cartella:auto?'smistati':destName})}}
+  c.posta=(c.posta||[]).concat(log);save();
+  if(letti.length)await proponiDatiAtto(c,letti);
+  return log}
 
 /* ---------- posta: invio con Thunderbird ---------- */
 const MITT=['info@akanthos.it','fadini@akanthos.it','akanthos@pec.akanthos.it'];
@@ -821,7 +948,7 @@ async function tPosta(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,
   const k=c._mk||'report';
   $('#tb').innerHTML=`<div class="card"><h3 style="margin-top:0">Posta in arrivo</h3>
    <p class="mut" style="margin-top:0">Trascina qui le mail salvate (.eml, anche PEC) o gli allegati. Da Thunderbird: trascina la mail in una cartella di Esplora file, oppure File → Salva come. Da Mailbird: trascina o salva gli allegati.</p>
-   <div class="row"><select id="pDest" style="width:240px"><option>OFFERTA E CONTRATTO</option><option>CORRISPONDENZA</option><option>DOCUMENTI DI PROGETTO</option></select><button id="pPick">Scegli file…</button><button id="pScan">Leggi le mail già salvate nel cantiere</button></div>
+   <div class="row"><select id="pDest" style="width:240px"><option value="AUTO">Riconosci e smista da solo</option><option>AFFIDAMENTO</option><option>OFFERTA E CONTRATTO</option><option>SOPRINTENDENZA</option><option>CORRISPONDENZA</option><option>DOCUMENTI DI PROGETTO</option></select><button id="pPick">Scegli file…</button><button id="pScan">Leggi le mail già salvate nel cantiere</button></div>
    <div id="drop" style="margin-top:10px;border:2px dashed var(--ln);border-radius:10px;padding:22px;text-align:center" class="mut">Rilascia qui mail e documenti</div>
    <div id="pOut" style="margin-top:8px"></div>
    ${(c.posta||[]).length?`<table style="margin-top:8px"><thead><tr><th>Data</th><th>Oggetto</th><th>Allegati</th><th>Cartella</th></tr></thead><tbody>${c.posta.slice().reverse().slice(0,40).map(m=>`<tr><td>${fd(m.data)}</td><td>${m.pec?'<span class="tag">PEC</span> ':''}${esc(m.oggetto)}</td><td class="mut">${(m.allegati||[]).length}</td><td class="mut">${esc(m.cartella||'')}</td></tr>`).join('')}</tbody></table>`:''}</div>
@@ -840,9 +967,9 @@ async function tPosta(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,
   $('#tb').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{c[el.dataset.k]=el.value.trim();save();keep();tPosta(c)});
   const go=async fs=>{if(!fs.length)return;$('#pOut').textContent='Archivio…';try{const L=await archivia(c,fs,$('#pDest').value);
     const aff=L.find(m=>/determin|affidament|aggiudic|ordine|incarico/i.test(m.oggetto));
-    $('#pOut').innerHTML=`<span class="ok">Archiviate ${L.length} voci</span> in ${esc($('#pDest').value)}: ${L.map(m=>esc(m.oggetto)+(m.allegati.length?` (${m.allegati.length} allegati)`:'')).join(' · ')}`;
+    $('#pOut').innerHTML=`<span class="ok">Archiviate ${L.length} voci</span>${$('#pDest').value==='AUTO'?'':' in '+esc($('#pDest').value)}: ${L.map(m=>esc(m.oggetto)+(m.allegati.length?`<br><span class="mut" style="font-size:12px">${m.allegati.map(esc).join('<br>')}</span>`:'')).join('<br>')}`;
     if(aff&&c.stato==='preventivo'&&await ask2('È l\'affidamento?',`<p>«${esc(aff.oggetto)}» del ${fd(aff.data)} sembra un affidamento. Segno il cantiere come <b>affidato</b> con questa data?</p>`)){c.stato='affidato';c.dAff=aff.data;save();renderAll();tab='posta'}
-    else tPosta(c)}catch(e){$('#pOut').textContent='Non riesco ad archiviare: '+e.message}};
+    else{const h=$('#pOut').innerHTML;await tPosta(c);if($('#pOut'))$('#pOut').innerHTML=h}}catch(e){$('#pOut').textContent='Non riesco ad archiviare: '+e.message}};
   const dz=$('#drop');dz.ondragover=e=>{e.preventDefault();dz.style.borderColor='var(--hot)'};dz.ondragleave=()=>dz.style.borderColor='';
   dz.ondrop=e=>{e.preventDefault();dz.style.borderColor='';go([...e.dataTransfer.files])};
   $('#pPick').onclick=async()=>{try{const hs=await showOpenFilePicker({id:'akM',multiple:true});go(await Promise.all(hs.map(x=>x.getFile())))}catch{}};
