@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 22 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 23 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bMod">Modelli offerta</button>
   <button id="bNew">+ Nuovo cantiere</button>
@@ -455,7 +455,6 @@ async function daFare(){const M=$('#main'),A=D.cantieri,attivi=A.filter(c=>!['co
   M.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Da fare · ${dLunga(oggi())}</h2><div class="row"><button id="bAcc">Accesso alle app</button><button id="bBk">Salva copia degli archivi</button><button id="bIcs">Scadenze nel Calendario (.ics)</button></div></div>
   ${sez('Relazioni da consegnare',rel.length,rel.map(c=>riga(c,c.dScad?(scad(c)==='late'?`scaduta il ${fd(c.dScad)}`:`scade il ${fd(c.dScad)}`):'nessuna scadenza indicata',scad(c)==='late'?'no':scad(c)==='soon'?'wa':'mut')).join(''),'Nessuna relazione in attesa.')}
   ${sez('Preventivi da sollecitare',prev.length,prev.map(c=>riga(c,`inviato il ${fd(c.dPrev)}, ${giorniDa(c.dPrev)} giorni fa, nessuna risposta`,'wa')).join(''),'Nessun preventivo senza risposta da più di 30 giorni (conta quelli con la data di invio).')}
-  ${sez('Fatture non ancora incassate',fatt.length,fatt.map(([c,f])=>riga(c,`fattura n. ${esc(f.numero||'?')} del ${fd(f.data)} · ${f.importo?eurF(eurN(f.importo)):'importo da inserire'} · ${giorniDa(f.data)} giorni`,giorniDa(f.data)>60?'no':'wa')).join('')+`<p class="mut" style="font-size:12px;margin-bottom:0">Quando arriva il pagamento, scrivi la data in «Pagata il» (scheda Dati → Fatturazione).</p>`,'Nessuna fattura emessa da più di 30 giorni in attesa di pagamento.')}
   ${sez('Accordi quadro da tenere d\'occhio',aq.length,aq.map(x=>`<div class="it"><b>${esc(x.a.nome)}</b><span class="mut">${esc(x.a.committente||'')}</span><span class="${x.gg!==null&&x.gg<0?'no':'wa'}">${x.gg!==null?(x.gg<0?`scaduto il ${fd(x.a.al)}`:`scade il ${fd(x.a.al)} (tra ${x.gg} giorni)`):''}${x.max?` · residuo ${eurF(x.max-x.tot)} su ${eurF(x.max)}`:''}</span></div>`).join(''),'Nessun accordo in scadenza o vicino al tetto di spesa.')}
   <div class="card" id="tBox"><h3 style="margin-top:0">Taccuini</h3><p class="mut" style="margin:0">Leggo i Taccuini…</p></div>
   <div class="card" id="pBox"><h3 style="margin-top:0">Giornate da fatturare (Presenze)</h3><p class="mut" style="margin:0">Leggo Presenze…</p></div>
@@ -468,6 +467,8 @@ async function daFare(){const M=$('#main'),A=D.cantieri,attivi=A.filter(c=>!['co
     $('#main').querySelector('h2').parentElement.insertAdjacentHTML('afterend',`<div class="card" style="border-left:5px solid #c0392b;margin-top:10px"><p style="margin:0">${u?`L'ultima copia degli archivi di Presenze e dei Taccuini è del <b>${fd(u)}</b>, ${g} giorni fa.`:'Non hai ancora salvato una copia degli archivi di Presenze e dei Taccuini.'} <button id="bBk2" class="pr">Salvala adesso</button></p></div>`);$('#bBk2').onclick=salvaArchivi});
   tacBox(attivi);
   const box=$('#pBox');
+  let mostra=true;try{mostra=localStorage.getItem('ct-dafatt')!=='no'}catch{}
+  if(!mostra){box.innerHTML=`<p style="margin:0"><b>Giornate da fatturare</b> <span class="mut">nascoste</span> <button id="pShow">Mostra</button></p>`;$('#pShow').onclick=()=>{try{localStorage.setItem('ct-dafatt','si')}catch{};daFare()};return}
   if(!pcGet().token){box.innerHTML=`<h3 style="margin-top:0">Giornate da fatturare (Presenze)</h3><p class="mut">Per vedere qui le giornate non ancora fatturate collega Presenze.</p><button id="pCon">Collega Presenze</button>`;$('#pCon').onclick=async()=>{if(await pLogin())daFare()};return}
   try{const docs=await pLoad(),cfg=pCfg(docs),rows=[];
     for(const k of cfg.cantieri||[]){if(k.chiuso)continue;const ap=pGiornate(docs,k.id).filter(e=>!e.contabilizzato);if(!ap.length)continue;
@@ -475,10 +476,11 @@ async function daFare(){const M=$('#main'),A=D.cantieri,attivi=A.filter(c=>!['co
     rows.sort((a,b)=>a.d0.localeCompare(b.d0));
     const noLink=attivi.filter(c=>c.chi==='FADINI'&&['affidato','in corso'].includes(stOf(c))&&!c.presenzeId);
     if(!$('#pBox'))return;
-    $('#pBox').innerHTML=`<h3 style="margin-top:0">Giornate da fatturare (Presenze) ${rows.length?`<span class="tag">${rows.length}</span>`:''}</h3>
+    $('#pBox').innerHTML=`<h3 style="margin-top:0">Giornate da fatturare (Presenze) ${rows.length?`<span class="tag">${rows.length}</span>`:''} <button id="pHide" style="float:right;font-size:12px">Nascondi</button></h3>
       ${rows.length?rows.map(r=>`<div class="it"${r.c?` data-go="${r.c.id}" style="cursor:pointer"`:''}><b>${esc(r.k.nome)}</b><span class="mut">${esc(r.k.committente||'')}</span><span class="${giorniDa(r.d0)>45?'no':'wa'}">${r.n} giornat${r.n===1?'a':'e'} non fatturat${r.n===1?'a':'e'} dal ${fd(r.d0)}</span></div>`).join(''):'<p class="mut">Tutte le giornate risultano fatturate.</p>'}
       ${noLink.length?`<p class="mut" style="font-size:12px;margin-bottom:0">Cantieri affidati o in corso non ancora collegati a Presenze: ${noLink.map(c=>`<a href="#" data-go="${c.id}">${esc(nomeC(c))}</a>`).join(', ')} (scheda Presenze).</p>`:''}`;
-    $('#pBox').querySelectorAll('[data-go]').forEach(el=>el.onclick=e=>{e.preventDefault();cur=el.dataset.go;tab=el.tagName==='A'?'pres':'dati';renderAll()})}
+    $('#pBox').querySelectorAll('[data-go]').forEach(el=>el.onclick=e=>{e.preventDefault();cur=el.dataset.go;tab=el.tagName==='A'?'pres':'dati';renderAll()})
+    {const h=$('#pHide');if(h)h.onclick=()=>{try{localStorage.setItem('ct-dafatt','no')}catch{};daFare()}}}
   catch(e){if($('#pBox'))$('#pBox').innerHTML=`<h3 style="margin-top:0">Giornate da fatturare (Presenze)</h3><p class="mut">Presenze non risponde: ${esc(e.message)}</p>`}}
 function scaricaIcs(){const ev=[],st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
   const add=(d,t,desc,uid)=>{if(!d)return;const x=d.replace(/-/g,''),n=new Date(d);n.setDate(n.getDate()+1);
@@ -572,12 +574,12 @@ async function leggiFatture(c){const h=await tryDir(root,pathOf(c));if(!h){toast
   toast(nuove?`${nuove} fattur${nuove===1?'a':'e'} aggiunt${nuove===1?'a':'e'}: inserisci gli importi`:'Nessuna fattura nuova nella cartella FATTURE');tDati(c)}
 function fattBox(c){const L=c.fatture||[],tot=fattTot(c),aff=eurN(c.importo);
   return `<div class="card"><h3 style="margin-top:0">Fatturazione</h3>
-   ${L.length?`<table class="aqt"><tr><th>N.</th><th>Data</th><th>Periodo / statini</th><th style="text-align:right">Importo (€, IVA escl.)</th><th>Pagata il</th><th></th></tr>
+   ${L.length?`<table class="aqt"><tr><th>N.</th><th>Data</th><th>Periodo / statini</th><th style="text-align:right">Importo (€, IVA escl.)</th><th></th></tr>
    ${L.map((f,i)=>`<tr><td><input data-fa="${i}" data-fk="numero" value="${esc(f.numero||'')}" style="width:70px"></td><td><input type="date" data-fa="${i}" data-fk="data" value="${esc(f.data||'')}"></td>
     <td><input data-fa="${i}" data-fk="periodo" value="${esc(f.periodo||'')}" placeholder="es. statini 1-5/2026" style="width:100%">${f.file?`<div class="mut" style="font-size:11px">${esc(f.file)}</div>`:''}</td>
-    <td style="text-align:right"><input data-fa="${i}" data-fk="importo" value="${esc(f.importo||'')}" style="width:110px;text-align:right"></td><td><input type="date" data-fa="${i}" data-fk="pagata" value="${esc(f.pagata||'')}" title="Data dell'incasso: lascia vuoto finché non è pagata"></td><td><button data-fx="${i}" title="Togli">✕</button></td></tr>`).join('')}
-   <tr><td colspan="3"><b>Totale fatturato</b></td><td style="text-align:right"><b>${eurF(tot)}</b></td><td class="mut" style="font-size:12px">${L.filter(f=>!f.pagata).length?'da incassare: '+eurF(L.filter(f=>!f.pagata).reduce((t,f)=>t+eurN(f.importo),0)):'tutto incassato'}</td><td></td></tr>
-   ${aff?`<tr><td colspan="3">Importo affidato ${esc(c.importo)} € · <b>residuo da fatturare</b></td><td style="text-align:right"><b class="${aff-tot<0?'no':''}">${eurF(aff-tot)}</b></td><td></td><td></td></tr>`:''}</table>`
+    <td style="text-align:right"><input data-fa="${i}" data-fk="importo" value="${esc(f.importo||'')}" style="width:110px;text-align:right"></td><td><button data-fx="${i}" title="Togli">✕</button></td></tr>`).join('')}
+   <tr><td colspan="3"><b>Totale fatturato</b></td><td style="text-align:right"><b>${eurF(tot)}</b></td><td></td></tr>
+   ${aff?`<tr><td colspan="3">Importo affidato ${esc(c.importo)} € · <b>residuo da fatturare</b></td><td style="text-align:right"><b class="${aff-tot<0?'no':''}">${eurF(aff-tot)}</b></td><td></td></tr>`:''}</table>`
    :`<p class="mut">Nessuna fattura registrata.${aff?' Importo affidato: '+esc(c.importo)+' €.':''}</p>`}
    <div class="row" style="margin-top:8px"><button id="xFl">Leggi la cartella FATTURE</button><button id="xFa">+ Fattura a mano</button></div>
    <p class="mut" style="margin-bottom:0">Salva i PDF delle fatture di WEBDESK nella sottocartella FATTURE del cantiere: numero e data si leggono dal nome del file, l'importo lo inserisci tu.</p></div>`}
