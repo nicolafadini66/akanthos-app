@@ -81,7 +81,7 @@ progress{width:100%}
 </head>
 <body>
 <header id="top">
-  <h1>Akanthos – Cantieri</h1><span id="ver">versione 25 · © 2026 Nicola Fadini</span>
+  <h1>Akanthos – Cantieri</h1><span id="ver">versione 26 · © 2026 Nicola Fadini</span>
   <button id="bHome" class="pr">Da fare</button>
   <button id="bMod">Modelli offerta</button>
   <button id="bNew">+ Nuovo cantiere</button>
@@ -539,7 +539,9 @@ const AIUTO={
   <ul><li>Con <b>«Riconosci e smista da solo»</b>: determina, lettera e contratto vanno in <b>AFFIDAMENTO</b>; i moduli da compilare in <b>AFFIDAMENTO\\DA COMPILARE</b>; le note della Soprintendenza in <b>SOPRINTENDENZA</b>; tavole e relazioni di progetto in <b>DOCUMENTI DI PROGETTO</b>; la mail in <b>CORRISPONDENZA</b>.</li>
   <li>I file firmati <b>.p7m</b> vengono aperti: accanto trovi il PDF leggibile.</li>
   <li>Dalla determina legge <b>CIG, CUP, importo, RUP e data</b> e ti chiede se scriverli nella scheda: controlla sempre sull'atto.</li></ul>
-  <p>Da Thunderbird: trascina la mail in una cartella o sul riquadro, oppure File → Salva come. <b>Posta in uscita</b>: prepara report e consegne con gli allegati del cantiere; l'invio lo fai tu.</p>`},
+  <p>Da Thunderbird: trascina la mail in una cartella o sul riquadro, oppure File → Salva come. <b>Posta in uscita</b>: prepara report e consegne con gli allegati del cantiere; l'invio lo fai tu.</p>
+  <p><b>Moduli da compilare</b> (riquadro sotto la posta in arrivo): per ogni modulo .docx o .odt in AFFIDAMENTO\\DA COMPILARE premi <b>Compila</b>. Cantieri crea accanto una copia «_compilato» con i dati di Akanthos, del legale rappresentante, del conto dedicato e del cantiere (oggetto, CIG, CUP, luogo e data) negli spazi che riconosce; il modulo dell'ente resta com'è. Ti dice quanti spazi ha lasciato vuoti: aprila in Writer, completa, firma.</p>
+  <ul><li>I dati fissi si inseriscono una volta in <b>Modelli offerta › Dati di Akanthos per i moduli</b> e restano solo su E:.</li><li>Un modulo .doc va prima salvato come .odt da Writer; i PDF si compilano a mano.</li><li>Le persone delegate a operare sul conto e il secondo conto restano da scrivere a mano.</li></ul>`},
  'tab:cart':{t:'Scheda Cartelle',h:`<p>Crea e controlla le <b>cartelle standard</b> del cantiere su E: (AFFIDAMENTO, SOPRINTENDENZA, OFFERTA E CONTRATTO, FOTO, SCHEDE US, SEZIONI, REPORT…). Usala all'avvio del cantiere e quando cambi «chi lo segue» (la cartella va in 00_RELAZIONI FADINI o in LAVORI dell'anno).</p>`},
  'tab:cons':{t:'Scheda Consegna Soprintendenza',h:`<p>Prepara la <b>cartella di consegna</b> per la SABAP: relazione, schede, foto, tavole, report ARCHEODB e lettera di trasmissione, divisi in sottocartelle. Poi la carichi su OneDrive e mandi la PEC al protocollo dalla scheda <b>Posta</b> (tipo «Consegna relazione»).</p>`},
  'tab:nas':{t:'Scheda Copia su NAS',h:`<p>Copia subito questo cantiere sul NAS, senza aspettare la sincronizzazione automatica (che parte comunque ogni 2 ore). Dal NAS non si cancella mai niente.</p>`},
@@ -751,7 +753,7 @@ async function cfgLoad(){if(MODCFG)return MODCFG;let j={};try{j=JSON.parse(await
   const d=JSON.parse(JSON.stringify(MODCFG_DEF));for(const k of ['privati','giornata'])d[k]={...d[k],...(j[k]||{}),prezzi:{...d[k].prezzi,...(j[k]?.prezzi||{})}};d.tendine={...d.tendine,...(j.tendine||{})};return MODCFG=d}
 async function cfgSave(){await writeFile(await dirAt(root,PREV_DIR,true),MODCFG_FILE,JSON.stringify(MODCFG,null,1))}
 const modKey=tc=>(PREV_MOD[tc]||'').includes('privati')?'privati':(PREV_MOD[tc]||'').includes('giornata')?'giornata':null;
-async function paginaModelli(){if(!root)return;cur=null;const M=$('#main'),cfg=await cfgLoad();
+async function paginaModelli(){if(!root)return;cur=null;const M=$('#main'),cfg=await cfgLoad(),DA0=await datiLoad();
   const ta=(id,arr)=>`<textarea id="${id}" rows="${Math.max(4,arr.length+1)}" style="width:100%;font:inherit">${esc(arr.join('\n'))}</textarea>`;
   M.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Modelli di offerta</h2><button class="pr" id="mSave">Salva i modelli</button></div>
    <p class="mut">Qui cambi le voci che finiscono in ogni nuova offerta, senza aprire Writer. Una voce per riga; {tipo} diventa il tipo di intervento. Impaginazione, testi degli articoli e firme restano quelli dei file Writer in AKANTHOS\\${PREV_DIR}. Le offerte già create non cambiano.</p>
@@ -760,11 +762,15 @@ async function paginaModelli(){if(!root)return;cur=null;const M=$('#main'),cfg=a
      <div class="grid" style="margin-top:8px">${Object.keys(cfg[k].prezzi).map(p=>`<div><label class="f">${TENDNOMI[p]} – prezzo proposto</label><input id="m_${k}_${p}" value="${esc(cfg[k].prezzi[p])}"></div>`).join('')}</div></div>`).join('')}
    <div class="card"><h3 style="margin-top:0">Tendine nel documento</h3><p class="mut" style="margin-top:0">Valori separati da punto e virgola.</p>
      <div class="grid">${Object.keys(cfg.tendine).map(t=>`<div><label class="f">${TENDNOMI[t]}</label><input id="m_t_${t}" value="${esc(cfg.tendine[t].join('; '))}"></div>`).join('')}</div></div>
+   <div class="card"><h3 style="margin-top:0">Dati di Akanthos per i moduli</h3><p class="mut" style="margin-top:0">Servono a compilare patto di integrità, conto dedicato, autocertificazioni e accettazioni. Restano solo su E: (file «${DATI_FILE}» in AKANTHOS), non vanno online.</p>
+     <div class="grid">${DATI_CAMPI.map(([k,l])=>`<div><label class="f" for="da_${k}">${l}</label><input id="da_${k}" value="${esc((DA0||{})[k]||'')}"></div>`).join('')}</div>
+     <button id="daSave" class="pr" style="margin-top:8px">Salva i dati di Akanthos</button></div>
    <div class="card"><p style="margin:0">Testi degli articoli, intestazione o impaginazione: <button id="mApri">Mostra i file dei modelli</button></p><p class="mut" id="mPath" style="margin-bottom:0"></p></div>`;
   $('#mSave').onclick=async()=>{const L=id=>$('#'+id).value.split('\n').map(s=>s.trim()).filter(Boolean);
     for(const k of ['privati','giornata']){cfg[k].compreso=L('m_'+k+'_c');cfg[k].noncompreso=L('m_'+k+'_n');for(const p of Object.keys(cfg[k].prezzi))cfg[k].prezzi[p]=$('#m_'+k+'_'+p).value.trim()}
     for(const t of Object.keys(cfg.tendine))cfg.tendine[t]=$('#m_t_'+t).value.split(';').map(s=>s.trim()).filter(Boolean);
     try{await cfgSave();toast('Modelli salvati: valgono per le prossime offerte')}catch(e){toast('Non riesco a salvare: '+e.message)}};
+  $('#daSave').onclick=async()=>{for(const [k] of DATI_CAMPI)DATI_AK[k]=$('#da_'+k).value.trim();try{await datiSave();toast('Dati di Akanthos salvati')}catch(e){toast('Non riesco a salvare: '+e.message)}};
   $('#mApri').onclick=()=>{$('#mPath').innerHTML=`I file sono in <span class="path">AKANTHOS\\${PREV_DIR}</span>: ${Object.values(PREV_MOD).map(esc).join(', ')}. Il browser non può aprire Writer da solo: apri la cartella in Esplora file e fai doppio clic sul modello.`}}
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='bMod')paginaModelli()});
 /* ---------- preventivo (modello LibreOffice) ---------- */
@@ -903,18 +909,101 @@ function datiAtto(t){t=t.replace(/\s+/g,' ');const g=re=>{const m=re.exec(t);ret
     if(sc>impS){impS=sc;imp=m[1]}}
   const rup=g(/(?:R\.?U\.?P\.?|Responsabile Unico del (?:Progetto|Procedimento))[^A-Z]{0,40}?((?:Dott\.?(?:ssa)?|Ing\.?|Arch\.?|Geom\.?|Avv\.?)\s*[A-Z][a-zà-ù]+(?:\s+[A-Z][a-zà-ù'’]+){1,2})/).replace(/\s+(Dirigente|Responsabile|Direttore|Funzionari\w*|Settore|Servizio|del|della)$/,'');
   const pz=(d)=>d?`${d[3]}-${d[2].padStart(2,'0')}-${d[1].padStart(2,'0')}`:'';
-  return {impS,cig:g(/\bCIG\b[\s:.n°]*([A-Z0-9]{10})\b/i).toUpperCase(),cup:g(/\bCUP\b[\s:.n°]*([A-Z][0-9]{2}[A-Z][0-9]{11})\b/i).toUpperCase(),determina:num,dataDet:pz(dd),importo:imp,rup}}
+  const ogg=g(/\bOGGETTO\s*:?\s*(.{20,400}?)(?:\s+(?:IL|LA)\s+(?:DIRIGENTE|RESPONSABILE|DIRETTORE|SOPRINTENDENTE)\b|\s+PREMESSO|\s+VIST[OI]\b|\s+Gentil|\s+Spett|$)/i);
+  return {oggetto:ogg,impS,cig:g(/\bCIG\b[\s:.n°]*([A-Z0-9]{10})\b/i).toUpperCase(),cup:g(/\bCUP\b[\s:.n°]*([A-Z][0-9]{2}[A-Z][0-9]{11})\b/i).toUpperCase(),determina:num,dataDet:pz(dd),importo:imp,rup}}
 async function proponiDatiAtto(c,trovati){if(!trovati.length)return;
   const v={};for(const t of trovati)for(const [k,x] of Object.entries(t.d))if(x&&!v[k]&&k!=='importo'&&k!=='impS')v[k]=x;
   {const b=trovati.filter(t=>t.d.importo).sort((a,b)=>b.d.impS-a.d.impS)[0];if(b)v.importo=b.d.importo}
   if(!v.cig&&!v.cup&&!v.determina&&!v.importo)return;
   const cigTxt=[v.determina?`Det. ${v.determina}${v.dataDet?' del '+fd(v.dataDet):''}`:'',v.cig?'CIG '+v.cig:'',v.cup?'CUP '+v.cup:''].filter(Boolean).join(' – ');
-  const righe=[['cig','Atto, CIG e CUP',cigTxt,c.cig],['importo','Importo affidato (€, IVA esclusa)',v.importo,c.importo],['referente','Referente / RUP',v.rup?('RUP '+v.rup):'',c.referente],['dAff','Data dell\'affidamento',v.dataDet,c.dAff]].filter(r=>r[2]);
+  const righe=[['oggettoAff','Oggetto dell\'affidamento (per i moduli)',v.oggetto||'',c.oggettoAff],['cig','Atto, CIG e CUP',cigTxt,c.cig],['importo','Importo affidato (€, IVA esclusa)',v.importo,c.importo],['referente','Referente / RUP',v.rup?('RUP '+v.rup):'',c.referente],['dAff','Data dell\'affidamento',v.dataDet,c.dAff]].filter(r=>r[2]);
   const ok=await ask2('Dati letti dall\'affidamento',`<p>Ho letto ${trovati.map(t=>'<b>'+esc(t.nome)+'</b>').join(', ')}. Spunta quello che vuoi scrivere nella scheda del cantiere:</p>
    ${righe.map(r=>`<label style="display:block;margin:6px 0"><input type="checkbox" class="daC" data-k="${r[0]}" ${r[3]&&r[3]!==r[2]?'':'checked'}> <b>${r[1]}</b>: ${esc(r[0]==='dAff'?fd(r[2]):r[2])}${r[3]&&r[3]!==r[2]?`<br><span class="mut" style="font-size:12px">ora nella scheda: ${esc(r[0]==='dAff'?fd(r[3]):r[3])}</span>`:''}</label>`).join('')}
    <p class="mut" style="font-size:12px">Controlla sempre sull'atto: la lettura automatica può sbagliare.</p>`);
   if(!ok)return;document.querySelectorAll('.daC:checked').forEach(el=>{const r=righe.find(x=>x[0]===el.dataset.k);c[r[0]]=r[2]});
   if(c.stato==='preventivo'||!c.stato){c.stato='affidato';if(!c.dAff)c.dAff=v.dataDet||oggi()}c.upd=Date.now();save();toast('Scheda aggiornata con i dati dell\'affidamento')}
+/* ---------- compilazione dei moduli dell'ente (.docx e .odt): si scrive in una copia «_compilato» ---------- */
+const DATI_FILE='DATI AKANTHOS.json';
+const DATI_CAMPI=[['ragione','Ragione sociale'],['sedeVia','Sede – via'],['sedeCivico','Sede – n. civico'],['sedeCap','Sede – CAP'],['sedeComune','Sede – comune'],['sedeProv','Sede – provincia (sigla)'],['cf','Codice fiscale società'],['piva','Partita IVA'],['pec','PEC'],['email','E-mail'],['tel','Telefono'],
+  ['lrNome','Legale rappresentante – nome'],['lrCognome','Legale rappresentante – cognome'],['lrQualita','In qualità di'],['lrNatoA','Nato a'],['lrNatoIl','Nato il (gg/mm/aaaa)'],['lrCf','Codice fiscale personale'],['lrResComune','Residente a'],['lrResVia','Residenza – via e n.'],
+  ['banca','Banca del conto dedicato'],['agenzia','Agenzia / filiale'],['conto','Numero di conto'],['iban','IBAN'],['luogo','Luogo per «luogo e data»']];
+let DATI_AK=null;
+async function datiLoad(){if(DATI_AK)return DATI_AK;try{DATI_AK=JSON.parse(await readText(root,DATI_FILE)||'{}')}catch{DATI_AK={}}return DATI_AK}
+async function datiSave(){await writeFile(root,DATI_FILE,JSON.stringify(DATI_AK,null,1))}
+const xun=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+/* valori per un cantiere */
+function valoriModulo(c,A){const at=datiAtto(c.cig||'');const d=new Date();const dt=`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+  const sede=[`${A.sedeVia||''}${A.sedeCivico?', '+A.sedeCivico:''}`,`${A.sedeCap||''} ${A.sedeComune||''}${A.sedeProv?' ('+A.sedeProv+')':''}`.trim()].filter(x=>x.trim()).join(' - ');
+  const tipo=(TIPO_OGG[c.tipo]||c.tipo||'sorveglianza archeologica in corso d’opera');
+  return {...A,nomeCompleto:[A.lrNome,A.lrCognome].filter(Boolean).join(' '),sede,luogoData:`${A.luogo||A.sedeComune||''}, ${dt}`,
+    cig:at.cig||'',cup:at.cup||'',oggetto:c.oggettoAff||`${tipo} – ${[c.localita,c.nome].filter(Boolean).join(', ')}`,committente:c.committente||''}}
+/* quale dato va nello spazio vuoto, guardando il testo che lo precede (e quello che segue) */
+function campoPer(prima,dopo,st){const p=prima.toLowerCase().replace(/\s+/g,' ').trimEnd(),q=dopo.toLowerCase().trimStart();
+  const fine=re=>re.test(p);
+  if(fine(/\(cognome\)$/))return'lrCognome';if(fine(/\(nome\)$/))return'lrNome';
+  if(fine(/sottoscritt[oa]?(\/a)?$/))return'nomeCompleto';
+  if(fine(/nat[oa](\/a)?\s+(a|in)$/))return'lrNatoA';if(fine(/nat[oa](\/a)?\s+il$/))return'lrNatoIl';
+  if(fine(/\bil$/)&&st.ultimo==='lrNatoA')return'lrNatoIl';if(fine(/\ba$/)&&st.ultimo==='lrNatoIl')return'lrNatoA';
+  if(fine(/residente\s+(a|in)$/))return'lrResComune';
+  if(fine(/in qualit[aà]\s*(di)?$/))return'lrQualita';
+  if(fine(/(impresa|societ[aà]|ditta|operatore economico|ragione sociale( completa dell'azienda)?\)?)\s*(denominat\w*)?:?$/)){st.az=true;return'ragione'}
+  if(fine(/sede( legale| sociale)?\s*(in|:)?$/)){st.az=true;return /^prov/.test(q)?'sedeComune':'sede'}
+  if(fine(/sede legale e dell'unit[aà] produttiva.*\)$/))return'sede';
+  if(fine(/\bprov\.?$/))return'sedeProv';if(fine(/\bcap$/))return'sedeCap';
+  if(fine(/\bvia(\/piazza)?$/))return st.ultimo==='lrResComune'?'lrResVia':'sedeVia';
+  if(fine(/\bn\.?$/)&&st.ultimo==='sedeVia')return'sedeCivico';
+  if(fine(/(partita iva|p\.\s*iva|p\.iva)\s*:?$/))return'piva';
+  if(fine(/(codice fiscale|cod\.\s*fisc\.?|c\.\s*f\.?)\s*:?$/))return /\bsig\b|delegat/i.test(p+' '+(st.par||''))?null:(st.az?'cf':'lrCf');
+  if(fine(/(pec|posta elettronica certificata)\s*:?$/))return'pec';if(fine(/e-?mail\s*:?$/))return'email';if(fine(/\btel\w*\.?\s*:?$/))return'tel';
+  if(fine(/iban\s*:?$/))return'iban';if(fine(/conto corrente n\.?$/))return'conto';if(fine(/agenzia$/))return'agenzia';if(fine(/(banca|poste italiane s\.p\.a\.)$/))return'banca';
+  if(fine(/c\.?\s*i\.?\s*g\.?\s*:?$/))return'cig';if(fine(/c\.?\s*u\.?\s*p\.?\s*:?$/))return'cup';
+  if(fine(/(oggetto|appalto)\s*:?\s*["“«]?$/))return'oggetto';
+  if(fine(/luogo e data\s*:?$/)||/^\(?luogo e data/.test(q))return'luogoData';
+  return null}
+/* compila il testo XML di un documento; restituisce il nuovo XML e cosa ha scritto */
+const UNA_VOLTA=new Set(['nomeCompleto','lrNome','lrCognome','lrNatoA','lrNatoIl','lrCf','lrResComune','lrResVia','conto','banca','agenzia','iban']);
+function compilaXml(xml,odt,V){const st={ultimo:null,az:false,usati:new Set()},fatti=[],vuoti={n:0};
+  const reP=odt?/<text:(p|h)\b[^>]*>[\s\S]*?<\/text:\1>/g:/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g;
+  const out=xml.replace(reP,par=>{
+    const tok=[];const reT=odt?/(<[^>]+>)|([^<]+)/g:/(<w:t\b[^>]*>)([^<]*)(<\/w:t>)|(<[^>]+>)|([^<]+)/g;let m;
+    if(odt){while((m=reT.exec(par)))tok.push(m[1]?{tag:m[1]}:{txt:xun(m[2])})}
+    else{while((m=reT.exec(par))){if(m[1])tok.push({tag:m[1]},{txt:xun(m[2])},{tag:m[3]});else if(m[4])tok.push({tag:m[4]});else tok.push({tag:m[5]})}}
+    const T=tok.filter(t=>'txt' in t);let plain='';const off=[];for(const t of T){off.push(plain.length);plain+=t.txt}
+    st.par=plain;const reB=/[_]{3,}|[.…]{4,}|…{2,}|(?:\.\s?){4,}/g;let b,prev=0,cambi=[];
+    while((b=reB.exec(plain))){const lab=plain.slice(Math.max(prev,b.index-90),b.index);const k=campoPer(lab,plain.slice(b.index+b[0].length,b.index+b[0].length+30),st);
+      prev=b.index+b[0].length;
+      /* i dati personali e del conto si scrivono una volta sola: le ripetizioni (secondo conto, persone delegate) restano da fare a mano */
+      if(k&&UNA_VOLTA.has(k)&&st.usati.has(k)){vuoti.n++;continue}
+      if(!k||!V[k]){vuoti.n++;continue}st.ultimo=k;st.usati.add(k);
+      let v=String(V[k]);const ult=(lab.trim().split(/\s+/).pop()||'').toLowerCase();if(ult&&v.toLowerCase().startsWith(ult+' '))v=v.slice(ult.length+1);
+      if(/\bvia\/piazza\s*$/i.test(lab))v=v.replace(/^(via|piazza|viale|corso)\s+/i,'');
+      if(k==='lrQualita'&&/qualit[aà]\s*$/i.test(lab)&&!/^di\b/i.test(v))v='di '+v;
+      cambi.push({s:b.index,e:b.index+b[0].length,v:' '+v+' '});fatti.push(k)}
+    if(!cambi.length)return par;
+    for(const ch of cambi.reverse()){let first=true;for(let i=T.length-1;i>=0;i--){const a=off[i],z=a+T[i].txt.length;if(z<=ch.s||a>=ch.e)continue;
+        const s=Math.max(ch.s,a)-a,e=Math.min(ch.e,z)-a;const ins=(ch.s>=a)?ch.v:'';T[i].txt=T[i].txt.slice(0,s)+ins+T[i].txt.slice(e)}}
+    return tok.map(t=>t.tag!==undefined?t.tag:xq(t.txt)).join('').replace(/<w:t>( [^<]*|[^<]* )<\/w:t>/g,'<w:t xml:space="preserve">$1</w:t>')});
+  return {xml:out,fatti,vuoti:vuoti.n}}
+async function compilaModulo(c,dir,nome){const A=await datiLoad(),V=valoriModulo(c,A);
+  const f=await (await dir.getFileHandle(nome)).getFile();const z=await JSZip.loadAsync(await f.arrayBuffer());
+  const odt=/\.odt$/i.test(nome),part=odt?'content.xml':'word/document.xml';if(!z.file(part))throw new Error('formato non riconosciuto');
+  const r=compilaXml(await z.file(part).async('string'),odt,V);z.file(part,r.xml);
+  const out=nome.replace(/(\.[^.]+)$/,'_compilato$1');const nn=await uniq(dir,out);
+  await writeFile(dir,nn,await z.generateAsync({type:'uint8array',mimeType:odt?'application/vnd.oasis.opendocument.text':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'}));
+  return {nome:nn,fatti:[...new Set(r.fatti)],vuoti:r.vuoti}}
+async function boxModuli(c){const box=$('#modBox');if(!box)return;const base=await tryDir(root,pathOf(c));const dir=base?await tryDir(base,CART_COMP):null;
+  if(!dir){box.innerHTML='<h3 style="margin-top:0">Moduli da compilare</h3><p class="mut" style="margin:0">Nessun modulo in AFFIDAMENTO\\DA COMPILARE. Arrivano qui da soli quando trascini la mail dell\'ente con «Riconosci e smista da solo».</p>';return}
+  const L=[];for await(const [n,e] of dir.entries())if(e.kind==='file')L.push(n);L.sort();
+  const orig=L.filter(n=>!/_compilato/i.test(n)&&/\.(docx?|odt|rtf|pdf)$/i.test(n));const A=await datiLoad();
+  box.innerHTML=`<h3 style="margin-top:0">Moduli da compilare</h3>
+   ${!A.ragione?`<p class="wa">Prima inserisci una volta i dati di Akanthos: pulsante <b>Modelli offerta</b> in alto → «Dati di Akanthos per i moduli».</p>`:''}
+   ${orig.length?`<table class="aqt">${orig.map(n=>{const fatto=L.find(x=>x.startsWith(n.replace(/\.[^.]+$/,'')+'_compilato'));const ok=/\.(docx|odt)$/i.test(n);
+     return `<tr><td>${esc(n)}</td><td>${fatto?`<span class="ok">fatto: ${esc(fatto)}</span>`:''}</td><td>${ok?`<button class="mComp" data-n="${esc(n)}">${fatto?'Ricompila':'Compila'}</button>`:/\.pdf$/i.test(n)?'<span class="mut">PDF: si compila a mano</span>':'<span class="mut">.doc: aprilo in Writer e fai File › Salva con nome › .odt nella stessa cartella, poi Compila</span>'}</td></tr>`}).join('')}</table>
+     <p class="mut" style="font-size:12px;margin-bottom:0">La copia «_compilato» contiene i dati di Akanthos e del cantiere negli spazi che riconosce; il modulo dell'ente resta com'è. Aprila, controlla, completa e firma.</p>`:'<p class="mut">Nessun modulo.</p>'}<div id="modOut"></div>`;
+  box.querySelectorAll('.mComp').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await compilaModulo(c,dir,b.dataset.n);
+    const nomi=Object.fromEntries(DATI_CAMPI);toast('Compilato: '+r.nome);await boxModuli(c);
+    $('#modOut').innerHTML=`<p><span class="ok">${esc(r.nome)}</span>: scritti ${r.fatti.length} dati (${r.fatti.map(k=>esc(nomi[k]||k)).join(', ')}). ${r.vuoti?`<b>${r.vuoti} spazi</b> non riconosciuti: completali a mano.`:''}</p>`}
+    catch(e){toast('Non riesco a compilare: '+e.message);b.disabled=false}})}
 async function archivia(c,files,destName){const p=pathOf(c),d=await dirAt(root,p,true),auto=destName==='AUTO';const log=[],letti=[];
   const cart=async nm=>dirAt(d,nm,true);
   /* salva un allegato: se e' firmato .p7m salva anche il documento leggibile accanto */
@@ -952,6 +1041,7 @@ async function tPosta(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,
    <div id="drop" style="margin-top:10px;border:2px dashed var(--ln);border-radius:10px;padding:22px;text-align:center" class="mut">Rilascia qui mail e documenti</div>
    <div id="pOut" style="margin-top:8px"></div>
    ${(c.posta||[]).length?`<table style="margin-top:8px"><thead><tr><th>Data</th><th>Oggetto</th><th>Allegati</th><th>Cartella</th></tr></thead><tbody>${c.posta.slice().reverse().slice(0,40).map(m=>`<tr><td>${fd(m.data)}</td><td>${m.pec?'<span class="tag">PEC</span> ':''}${esc(m.oggetto)}</td><td class="mut">${(m.allegati||[]).length}</td><td class="mut">${esc(m.cartella||'')}</td></tr>`).join('')}</tbody></table>`:''}</div>
+  <div class="card" id="modBox"><h3 style="margin-top:0">Moduli da compilare</h3><p class="mut" style="margin:0">Leggo la cartella…</p></div>
   <div class="card"><h3 style="margin-top:0">Posta in uscita</h3><div class="grid">
    <div><label class="f" for="mk">Tipo di invio</label><select id="mk"><option value="report"${k==='report'?' selected':''}>Report al funzionario</option><option value="consegna"${k==='consegna'?' selected':''}>Consegna relazione al protocollo</option><option value="altro"${k==='altro'?' selected':''}>Altro</option></select></div>
    <div><label class="f" for="mf">Da</label><select id="mf">${MITT.map(m=>`<option${(c._mf||'info@akanthos.it')===m?' selected':''}>${m}</option>`).join('')}</select></div>
@@ -962,6 +1052,7 @@ async function tPosta(c){await fixBase(c);const p=pathOf(c),h=await tryDir(root,
    <h3>Allegati</h3><div style="max-height:260px;overflow:auto">${files.length?files.map((f,i)=>`<label class="row" style="flex-wrap:nowrap;gap:6px;margin:2px 0"><input type="checkbox" class="ma" data-f="${esc(f)}"${sel.has(f)?' checked':''} style="width:18px;height:18px;min-height:0;flex:none"><span>${esc(f)}</span></label>`).join(''):'<span class="mut">Nessun PDF o documento nella cartella del cantiere.</span>'}</div>
    <div class="row" style="margin-top:12px"><button class="pr" id="mTb">Prepara in Thunderbird, con allegati</button><button id="mMb">Apri in Mailbird, senza allegati</button></div>
    <div id="mOut" class="mut" style="margin-top:8px"></div></div>`;
+  boxModuli(c);
   const keep=()=>{c._mt=$('#mt').value.trim();c._mf=$('#mf').value;c._att=[...document.querySelectorAll('.ma:checked')].map(x=>x.dataset.f)};
   $('#mk').onchange=e=>{keep();c._mk=e.target.value;tPosta(c)};
   $('#tb').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{c[el.dataset.k]=el.value.trim();save();keep();tPosta(c)});
