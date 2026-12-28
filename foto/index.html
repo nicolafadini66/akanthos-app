@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Foto cantiere</title>
+<meta name="author" content="Nicola Fadini"><meta name="copyright" content="© 2026 Nicola Fadini – Tutti i diritti riservati">
+<meta name="theme-color" content="#4A1C14"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Foto cantiere">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<style>
+:root{--b:#4A1C14;--o:#c4512b;--bg:#f4eeeb;--ink:#2a1410;--mut:#6d544d;--line:#d9c8c1;--ok:#2f6b4a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 "Century Gothic",CenturyGothic,AppleGothic,"Avenir Next",Arial,sans-serif;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+header{background:var(--b);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+h1{font-size:19px;margin:0}header small{opacity:.8;font-size:12px}
+main{max-width:640px;margin:0 auto;padding:14px 14px 0;display:grid;gap:14px}
+label.f,.f{display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--mut)}
+select,input[type=text],input[type=password]{font:inherit;font-size:18px;color:var(--ink);width:100%;min-height:50px;padding:8px 12px;border:2px solid var(--line);border-radius:12px;background:#fff}
+button,.big{font:inherit;cursor:pointer;touch-action:manipulation}
+.btn{border:2px solid var(--b);background:#fff;color:var(--b);border-radius:12px;min-height:48px;padding:8px 14px;font-weight:700}
+.btn.p{background:var(--b);color:#fff}.btn.s{min-height:42px;font-size:15px;padding:6px 12px}.btn:disabled{opacity:.45}
+.tipi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tipi button{min-height:50px;border:2px solid var(--line);background:#fff;border-radius:12px;font-weight:700;font-size:15px;color:var(--ink);padding:4px}
+.tipi button[aria-pressed=true]{background:var(--b);border-color:var(--b);color:#fff}
+.num{display:grid;grid-template-columns:56px 1fr 56px;gap:8px}.num .btn{font-size:26px;padding:0}.num input{text-align:center;font-weight:700;font-size:24px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips button{border:2px solid var(--line);background:#fff;border-radius:20px;min-height:42px;padding:4px 14px;font-weight:700;color:var(--ink)}
+.nome{background:#fff;border:2px dashed var(--o);border-radius:12px;padding:10px 12px;font-weight:700;overflow-wrap:anywhere}.nome small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{display:grid;place-content:center;text-align:center;min-height:104px;border-radius:16px;background:var(--o);color:#fff;font-weight:700;font-size:19px;line-height:1.2;padding:8px;position:relative;overflow:hidden}
+.big.l{background:#24332e}.big svg{width:34px;height:34px;margin:0 auto 4px}.big input,.gal input{position:absolute;inset:0;opacity:0;font-size:0}.big.off{opacity:.45}
+.gal{position:relative;overflow:hidden;display:grid;place-content:center;text-align:center}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:20}
+nav button{border:0;background:none;min-height:62px;font-weight:700;color:var(--mut);border-top:4px solid transparent}nav button[aria-current=page]{color:var(--b);border-color:var(--o)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}.card h2{margin:0;font-size:17px}
+.mut{color:var(--mut);font-size:14px;margin:0}.warn{color:#9b2c1a;font-weight:700;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
+.ph{border:2px solid var(--line);border-radius:12px;background:#fff;padding:5px;display:grid;gap:4px;align-content:start;text-align:left;color:var(--ink)}
+.ph img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:#ddd}.ph b{font-size:13px;overflow-wrap:anywhere;line-height:1.25}.ph.sent{border-color:var(--ok)}.ph i{font-style:normal;font-size:12px;color:var(--ok);font-weight:700}
+.last{display:grid;grid-template-columns:84px 1fr auto;gap:10px;align-items:center;background:#e3efe7;border:2px solid var(--ok);border-radius:12px;padding:8px}.last img{width:84px;height:63px;object-fit:cover;border-radius:8px}.last b{overflow-wrap:anywhere;font-size:14px}
+ul.pv{margin:0;padding:0;list-style:none;font-size:14px}ul.pv li{padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 auto}
+dialog{border:0;border-radius:16px;padding:16px;width:min(560px,calc(100vw - 20px));max-height:90vh;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#000a}dialog form{display:grid;gap:12px}dialog img{width:100%;max-height:42vh;object-fit:contain;background:#000;border-radius:10px}
+#toast{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));pointer-events:none;transform:translateX(-50%);background:#222;color:#fff;border-radius:12px;padding:12px 16px;width:max-content;max-width:90vw;z-index:50;font-size:15px}
+#akG{bottom:calc(74px + env(safe-area-inset-bottom))!important}
+</style></head><body>
+<header><h1>Foto cantiere</h1><small>versione 1</small></header>
+<main id="m"></main>
+<nav><button data-tab="scatta">Scatta</button><button data-tab="foto">Foto</button><button data-tab="invia">Invia</button></nav>
+<dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
+<script src="jszip.min.js" defer></script>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s), m = $('#m'), dlg = $('#dlg');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lsg = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const lss = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const clean = s => String(s ?? '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().replace(/^[_.\s]+|[_.\s]+$/g, '');
+const nat = (a, b) => a.localeCompare(b, 'it', {numeric: true});
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let toastT; const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 3200); };
+
+/* ---- stato: C = cantieri conosciuti, X = scelte correnti, F = foto (senza i dati pieni) ---- */
+let C = lsg('fc-cantieri', []);                 // [{nome, aree:[], voci:{tipo:[..]}}]
+let X = Object.assign({site: '', area: '', tipo: 'us', num: ''}, lsg('fc-scelte', {}));
+let CFG = Object.assign({sigla: ''}, lsg('fc-imp', {})), MAX = lsg('fc-numeri', {}), F = [], tab = 'scatta', last = null, addSite = false, addArea = false, busy = 0;
+const saveC = () => lss('fc-cantieri', C), saveX = () => lss('fc-scelte', X), site = () => C.find(c => c.nome === X.site);
+const TIPI = [['us', 'US'], ['usm', 'USM'], ['sezione', 'Sezione'], ['prospetto', 'Prosp.'], ['tb', 'Tomba'], ['sondaggio', 'Sond.'], ['generale', 'Generale'], ['altro', 'Altro']];
+
+/* ---- archivio sul telefono ---- */
+let dbp; const db = () => dbp ||= new Promise((ok, no) => { const r = indexedDB.open('foto-cantiere', 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore('foto', {keyPath: 'id'}); r.result.createObjectStore('dati'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const tx = async (mode, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction(['foto', 'dati'], mode); let out; const q = fn(t.objectStore('foto'), t.objectStore('dati')); if (q) q.onsuccess = () => out = q.result; t.oncomplete = () => ok(out); t.onerror = t.onabort = () => no(t.error || new Error('archivio')); }); };
+const putMeta = p => tx('readwrite', f => { f.put(p); });
+
+/* ---- nomi ---- */
+const PAROLE = {zero:0,uno:1,una:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10,undici:11,dodici:12,tredici:13,quattordici:14,quindici:15,sedici:16,diciassette:17,diciotto:18,diciannove:19,venti:20};
+function numero(v) {   // anche dettato: «us dieci», «1, 3 e 6»
+  let s = clean(v).toLowerCase().replace(/\b(us|usm|sezione|sez|prospetto|tomba|tb|sondaggio|saggio|numero|n)\b\.?/g, ' ').replace(/[a-z]+/g, w => w in PAROLE ? PAROLE[w] : w);
+  return s.replace(/\s*(?:,|\+|\be\b|\btrattino\b)\s*/g, '-').replace(/(\d)\s+(?=\d)/g, '$1-').replace(/\s*-\s*/g, '-').replace(/\s+/g, ' ').trim().replace(/^-|-$/g, '');
+}
+const label = x => x.tipo === 'generale' ? 'generale' : x.tipo === 'altro' ? clean(x.num).toLowerCase() : numero(x.num) ? x.tipo + ' ' + numero(x.num) : '';
+const base = (x, board) => `${clean(x.site)}_${label(x)}${CFG.sigla ? '_' + clean(CFG.sigla) : ''}${board ? '_lavagna' : ''}`;
+function nextN(b, skip) { const k = b.toLowerCase(); let n = MAX[k] || 0; F.forEach(p => { if (p !== skip && p.base.toLowerCase() === k) n = Math.max(n, p.n); }); return n + 1; }
+const fileName = p => `${p.base}${p.n > 1 ? '_' + p.n : ''}.${p.ext}`;
+const day = t => { const d = new Date(t), z = n => String(n).padStart(2, '0'); return `${z(d.getDate())}-${z(d.getMonth() + 1)}-${d.getFullYear()}`; };
+const folder = p => p.tipo === 'generale' ? [p.area, 'foto generali ' + day(p.t)].filter(Boolean).join('/') : p.tipo === 'sondaggio' ? p.label.toUpperCase() : [p.area, p.label].filter(Boolean).join('/').toUpperCase();
+function learn(x) { const c = C.find(c => c.nome === x.site); if (!c) return; c.voci ||= {}; const v = x.tipo === 'altro' ? clean(x.num).toLowerCase() : numero(x.num); if (v && x.tipo !== 'generale') c.voci[x.tipo] = [v, ...(c.voci[x.tipo] || []).filter(y => y !== v)].slice(0, 30);
+  C = [c, ...C.filter(y => y !== c)]; saveC(); }
+
+/* ---- aggiunta foto: i dati originali non vengono mai ricompressi ---- */
+async function thumbOf(file) { const u = URL.createObjectURL(file); try { const im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = u; }); const s = 360 / Math.max(im.naturalWidth, im.naturalHeight), c = document.createElement('canvas'); c.width = im.naturalWidth * s; c.height = im.naturalHeight * s; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7); } catch { return ''; } finally { URL.revokeObjectURL(u); } }
+async function add(files, board) {
+  const x = {...X}, l = label(x); files = [...files]; if (!files.length) return; if (!x.site || !l) { toast('Scegli prima cantiere e unità'); return; }
+  busy++; learn(x); let ok = 0;
+  try { navigator.storage?.persist?.(); } catch {}
+  for (const f of files) {
+    try {
+      const buf = await f.arrayBuffer(), ext = /heic|heif/i.test(f.type + f.name) ? 'heic' : /png/i.test(f.type) ? 'png' : /webp/i.test(f.type) ? 'webp' : 'jpg', b = base(x, board);
+      const p = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), site: x.site, area: x.area, tipo: x.tipo, num: x.num, label: l, board, base: b, n: nextN(b), ext, type: f.type || 'image/jpeg', size: buf.byteLength, t: f.lastModified || Date.now(), thumb: await thumbOf(f), sent: false};
+      await tx('readwrite', (a, d) => { a.put(p); d.put(buf, p.id); });
+      F.push(p); last = p; ok++;
+    } catch (e) { alert('Questa foto NON è stata salvata' + (e?.name === 'QuotaExceededError' ? ': memoria del telefono piena. Invia le foto già fatte e poi elimina quelle inviate.' : '. Riprova a scattarla.')); break; }
+  }
+  busy--; if (ok) { toast(ok === 1 ? 'Salvata: ' + fileName(last) : ok + ' foto salvate'); if (ok > 1) tab = 'foto'; } render();
+}
+
+/* ---- pagine ---- */
+const CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg>';
+const opt = (v, t, s) => `<option value="${esc(v)}"${v === s ? ' selected' : ''}>${esc(t)}</option>`;
+function fields(x, id) {   // sondaggio, tipo e numero: usati in Scatta e nella correzione
+  const c = C.find(c => c.nome === x.site), rec = (c?.voci?.[x.tipo] || []).slice(0, 8), aree = [...new Set([...(c?.aree || []), x.area].filter(Boolean))].sort(nat);
+  return `${addArea ? `<div class="f">Nuovo sondaggio, trincea o settore<div class="row"><input type="text" id="${id}-na" placeholder="sondaggio 2" autocomplete="off"><button type="button" class="btn p s" data-a="area-ok">Aggiungi</button></div></div>`
+    : `<label class="f">Sondaggio, trincea o settore<select id="${id}-area">${opt('', '— nessuno —', x.area)}${aree.map(a => opt(a, a, x.area)).join('')}<option value="+">+ Nuovo…</option></select></label>`}
+  <div class="f">Cosa fotografi<div class="tipi">${TIPI.map(([k, t]) => `<button type="button" data-a="tipo" data-v="${k}" aria-pressed="${x.tipo === k}">${t}</button>`).join('')}</div></div>
+  ${x.tipo === 'generale' ? '' : x.tipo === 'altro' ? `<label class="f">Descrizione (anche dettata)<input type="text" id="${id}-num" value="${esc(x.num)}" placeholder="es. fossa di spoglio" autocomplete="off"></label>`
+    : `<div class="f">Numero (anche dettato; più numeri: 1-3-6)<div class="num"><button type="button" class="btn" data-a="meno" aria-label="Numero precedente">−</button><input type="text" id="${id}-num" value="${esc(x.num)}" autocomplete="off" aria-label="Numero"><button type="button" class="btn" data-a="piu" aria-label="Numero successivo">+</button></div></div>`}
+  ${rec.length && x.tipo !== 'generale' ? `<div class="chips">${rec.map(v => `<button type="button" data-a="num" data-v="${esc(v)}">${esc(x.tipo === 'altro' ? v : x.tipo + ' ' + v)}</button>`).join('')}</div>` : ''}`;
+}
+function vScatta() {
+  const ok = X.site && label(X), n = ok ? nextN(base(X, false)) : 1;
+  return `${addSite ? `<div class="card"><h2>Cantiere scritto a mano</h2><p class="mut">Solo se non è ancora in «Cantieri»: scrivilo come la sua cartella.</p><input type="text" id="ns" placeholder="SAVIGNANO_VIA FORNACI ETRUSCHE" autocomplete="off" autocapitalize="characters"><div class="row"><button class="btn p" data-a="site-ok">Aggiungi</button><button class="btn" data-a="site-no">Annulla</button></div></div>`
+    : !C.length ? `<div class="card"><h2>I tuoi cantieri</h2><p class="mut">Il nome arriva da «Cantieri», uguale per tutte le app. Serve un solo accesso, con nome utente e PIN di Presenze.</p><button class="btn p" data-a="presenze">Collega i cantieri</button><button class="btn s" data-a="site-new">Scrivi un cantiere a mano</button></div>`
+    : `<label class="f">Cantiere<select id="site">${opt('', '— scegli —', X.site)}${C.map(c => opt(c.nome, c.nome, X.site)).join('')}<option value="@">↻ Aggiorna da «Cantieri»</option><option value="+">+ Scrivi a mano…</option></select></label>`}
+  ${X.site && !addSite ? fields(X, 'x') : ''}
+  <div class="nome" id="nome" ${X.site && !addSite ? '' : 'hidden'}>${nomeHtml()}</div>
+  <div class="shots" ${X.site && !addSite ? '' : 'hidden'}><label class="big l${ok ? '' : ' off'}">${CAM}Con lavagna<input type="file" accept="image/*" capture="environment" data-shot="1" ${ok ? '' : 'disabled'}></label>
+  <label class="big${ok ? '' : ' off'}">${CAM}Senza lavagna<input type="file" accept="image/*" capture="environment" data-shot="0" ${ok ? '' : 'disabled'}></label></div>
+  ${last ? `<div class="last"><img src="${last.thumb}" alt=""><b>${esc(fileName(last))}</b><button class="btn s" data-a="apri" data-v="${last.id}">Correggi</button></div>` : ''}
+  <label class="btn gal${ok ? '' : ' off'}" ${X.site && !addSite ? '' : 'hidden'}>Scegli foto già scattate<input type="file" accept="image/*" multiple data-shot="0" ${ok ? '' : 'disabled'}></label>`;
+}
+const nomeHtml = () => label(X) ? `<small>La foto si chiamerà</small>${esc(base(X, false))}` : '<small>Scrivi il numero: qui compare il nome della foto</small>';
+function vFoto() {
+  const mine = F.filter(p => !X.site || p.site === X.site), g = new Map(); mine.forEach(p => { const k = folder(p); if (!g.has(k)) g.set(k, []); g.get(k).push(p); });
+  return `${siteSel()}${mine.length ? '<p class="mut">Tocca una foto per vederla, correggere il nome o eliminarla.</p>' : '<div class="card"><p class="mut">Nessuna foto per questo cantiere.</p></div>'}
+  ${[...g].sort((a, b) => nat(a[0], b[0])).map(([k, l]) => `<section class="card"><h2>${esc(k)} · ${l.length}</h2><div class="grid">${l.sort((a, b) => a.t - b.t).map(p => `<button class="ph${p.sent ? ' sent' : ''}" data-a="apri" data-v="${p.id}"><img src="${p.thumb}" alt="" loading="lazy"><b>${esc(p.label)}${p.board ? ' · lavagna' : ''}${p.n > 1 ? ' · ' + p.n : ''}</b>${p.sent ? '<i>✓ inviata</i>' : ''}</button>`).join('')}</div></section>`).join('')}`;
+}
+const siteSel = () => { const s = [...new Set(F.map(p => p.site))]; return s.length > 1 || (s.length && !s.includes(X.site)) ? `<label class="f">Cantiere<select id="fsite">${s.includes(X.site) ? '' : opt('', '— scegli —', '')}${s.map(n => opt(n, n, X.site)).join('')}</select></label>` : ''; };
+
+/* ---- invio: i file vanno preparati prima del tocco, altrimenti il telefono rifiuta la condivisione ---- */
+let pack = {key: '', files: null, ids: [], err: ''}, mode = 'foto', sending = false;
+const canShare = (() => { try { return !!navigator.canShare?.({files: [new File(['x'], 'a.jpg', {type: 'image/jpeg'})]}); } catch { return false; } })();
+function batches(list) {   // Android accetta al massimo 10 foto e 50 MB per volta
+  const lim = mode === 'zip' ? [999, 150e6] : IOS ? [20, 120e6] : [10, 45e6], out = []; let cur = [], s = 0;
+  list.forEach(p => { if (cur.length && (cur.length >= lim[0] || s + p.size > lim[1])) { out.push(cur); cur = []; s = 0; } cur.push(p); s += p.size; }); if (cur.length) out.push(cur); return out;
+}
+async function prepare(b) {
+  const key = mode + b.map(p => p.id + fileName(p)).join(); if (pack.key === key) return; pack = {key, files: null, ids: b.map(p => p.id), err: ''}; const my = pack;
+  try {
+    const fs = []; for (const p of b) { const buf = await tx('readonly', (a, d) => d.get(p.id)); if (!buf) throw new Error('dati'); fs.push(new File([buf], fileName(p), {type: p.type, lastModified: p.t})); }
+    if (mode === 'zip') { const z = new JSZip(); fs.forEach((f, i) => z.file(folder(b[i]) + '/' + f.name, f, {date: new Date(f.lastModified - new Date(f.lastModified).getTimezoneOffset() * 6e4)})); const bl = await z.generateAsync({type: 'blob', compression: 'STORE'}); my.files = [new File([bl], `${clean(b[0].site)}_foto_${day(Date.now())}_${new Date().toTimeString().slice(0, 5).replace(':', '.')}.zip`, {type: 'application/zip'})]; }
+    else my.files = fs;
+  } catch { my.err = 'Non riesco a preparare queste foto. Chiudi e riapri l’app, poi riprova: le foto restano sul telefono.'; }
+  if (pack === my && tab === 'invia') render();
+}
+function vInvia() {
+  const all = F.filter(p => p.site === X.site), todo = all.filter(p => !p.sent).sort((a, b) => nat(fileName(a), fileName(b))), sent = all.length - todo.length;
+  if (!canShare) mode = 'zip';
+  const bs = batches(todo), b = bs[0]; if (b) prepare(b);
+  return `${siteSel()}${!all.length ? '<div class="card"><p class="mut">Nessuna foto da inviare per questo cantiere.</p></div>' : ''}
+  ${canShare && todo.length ? `<label class="f">Come le mandi<select id="mode">${opt('foto', 'Foto singole, già col nome', mode)}${opt('zip', 'Un file ZIP, già diviso in cartelle', mode)}</select></label>` : ''}
+  ${b ? `<div class="card"><h2>${esc(X.site)}</h2><p class="mut">${bs.length > 1 ? `Gruppo di ${b.length} foto; ne restano ${todo.length} da inviare in ${bs.length} volte.` : `${b.length} foto da inviare.`} Controlla i nomi:</p>
+    <ul class="pv">${b.map(p => `<li>${esc(mode === 'zip' ? folder(p) + ' / ' : '')}<b>${esc(fileName(p))}</b></li>`).join('')}</ul>
+    ${pack.err ? `<p class="warn">${esc(pack.err)}</p>` : ''}<button class="btn p" data-a="invia" ${pack.files && !sending ? '' : 'disabled'}>${pack.files ? (mode === 'zip' && !IOS ? 'Scarica lo ZIP' : `Invia ${b.length === 1 ? 'la foto' : 'queste ' + b.length + ' foto'}`) : pack.err ? 'Non pronte' : 'Preparo le foto…'}</button>
+    <p class="mut">Scegli l’app UGREEN${IOS ? ' o «Salva su File»' : ''} e la cartella <b>_DA IPHONE-IPAD</b> del cantiere.</p></div>` : ''}
+  ${sent ? `<div class="card"><h2>${sent} già inviate</h2><p class="mut">Restano sul telefono finché non le elimini. Prima controlla che siano arrivate nella cartella del cantiere.</p><div class="row"><button class="btn s" data-a="rimanda">Invia di nuovo</button><button class="btn s" data-a="pulisci">Elimina le inviate</button></div></div>` : ''}
+  <details><summary class="mut">Usi due telefoni sullo stesso cantiere?</summary><label class="f" style="margin-top:8px">Sigla da aggiungere ai nomi di questo telefono<input type="text" id="sigla" value="${esc(CFG.sigla)}" placeholder="es. X" maxlength="6" autocomplete="off"></label><p class="mut">Così i due telefoni non creano mai lo stesso nome (us 10_X).</p></details>`;
+}
+function render() { m.innerHTML = {scatta: vScatta, foto: vFoto, invia: vInvia}[tab](); const n = F.filter(p => !p.sent).length;
+  document.querySelectorAll('nav button').forEach(b => { b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); b.textContent = {scatta: 'Scatta', foto: 'Foto', invia: 'Invia'}[b.dataset.tab] + (b.dataset.tab === 'invia' && n ? ` (${n})` : ''); }); }
+
+/* ---- correzione di una foto ---- */
+let E = null, eUrl = '';
+async function openPhoto(id) { const p = F.find(p => p.id === id); if (!p) return; E = {p, x: {site: p.site, area: p.area, tipo: p.tipo, num: p.num}, board: p.board}; addArea = false; drawDlg(); dlg.showModal();
+  const buf = await tx('readonly', (a, d) => d.get(id)).catch(() => null); if (buf && E?.p === p) { eUrl = URL.createObjectURL(new Blob([buf], {type: p.type})); const im = dlg.querySelector('img'); if (im) im.src = eUrl; } }
+function drawDlg() { dlg.innerHTML = `<form method="dialog"><img src="${eUrl || E.p.thumb}" alt=""><b style="overflow-wrap:anywhere">${esc(fileName(E.p))}</b>${fields(E.x, 'e')}<label class="btn s" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="e-board" ${E.board ? 'checked' : ''} style="width:24px;height:24px">C’è la lavagna</label>
+  <div class="row"><button type="button" class="btn p" data-a="e-ok">Salva</button><button type="button" class="btn" data-a="e-no">Chiudi</button><button type="button" class="btn" data-a="e-del">Elimina foto</button></div></form>`; }
+dlg.addEventListener('close', () => { if (eUrl) URL.revokeObjectURL(eUrl); eUrl = ''; E = null; addArea = false; render(); });
+async function saveEdit() { const {p, x, board} = E, l = label(x); if (!l) { toast('Manca il numero'); return; } const b = base(x, board), q = {...p, area: x.area, tipo: x.tipo, num: x.num, label: l, board, base: b};
+  if (b.toLowerCase() !== p.base.toLowerCase()) { q.n = nextN(b, p); q.sent = false; } await putMeta(q); Object.assign(p, q); learn(x); dlg.close(); toast('Ora si chiama ' + fileName(p)); }
+const remember = p => { const k = p.base.toLowerCase(); MAX[k] = Math.max(MAX[k] || 0, p.n); lss('fc-numeri', MAX); };
+async function drop(list) { list.filter(p => p.sent).forEach(remember); await tx('readwrite', (a, d) => { list.forEach(p => { a.delete(p.id); d.delete(p.id); }); }); F = F.filter(p => !list.includes(p)); if (list.includes(last)) last = null; }
+
+/* ---- cantieri dall'app Cantieri, tramite l'archivio di Presenze: qui restano solo i nomi, mai tariffe o importi ---- */
+const ARCH = 'https://script.google.com/macros/s/AKfycbzxdNHFPYd_uTBgVdPH4wJz4AiCqnfsuuM_KaMWP8JxYI4Pi_0fKYWTmfDVRMYeaMNcFw/exec';
+const API = () => lsg('pc-api', {}) || {};      // stesso accesso di Presenze, dove il telefono lo condivide
+const call = async o => { let j; try { j = await (await fetch(API().url || ARCH, {method: 'POST', body: JSON.stringify(o)})).json(); } catch { throw Object.assign(new Error('Nessuna connessione con l’archivio'), {code: 'rete'}); } if (j.error) throw Object.assign(new Error(j.error), {code: j.code}); return j; };
+const nomeDa = k => clean(String(k.cartella || '').split(/[\\/]/).filter(Boolean).pop() || '') || clean(String(k.nome || '').replace(/\s*[–—]\s*|\s+-\s+/g, '_')).toUpperCase();
+async function syncSites() {   // restituisce quanti cantieri nuovi; lancia un errore se manca l'accesso
+  const j = await call({action: 'pull', token: API().token, since: 0}), L = j.docs.find(d => d.path === 'config/principale')?.data?.cantieri || []; let n = 0;
+  for (const k of L) { const nome = nomeDa(k); if (!nome) continue; let c = C.find(c => c.pid === k.id) || C.find(c => !c.pid && c.nome.toLowerCase() === nome.toLowerCase());
+    if (k.chiuso) { if (c && c.nome !== X.site && !F.some(p => p.site === c.nome)) C = C.filter(y => y !== c); continue; }
+    if (!c) { C.push(c = {nome, aree: [], voci: {}}); n++; } else if (c.nome !== nome) { if (X.site === c.nome) X.site = nome; c.nome = nome; } c.pid = k.id; }
+  saveC(); saveX(); return n;
+}
+function askPin() { dlg.innerHTML = `<form method="dialog"><b>Collega i cantieri</b><p class="mut">Gli stessi nome utente e PIN di Presenze. Qui restano solo i nomi dei cantieri aperti.</p><label class="f">Nome utente<input type="text" id="u" autocapitalize="off" autocomplete="username" value="${esc(API().lastUser || '')}"></label><label class="f">PIN<input type="password" id="pin" inputmode="numeric" autocomplete="current-password"></label><p class="warn" id="pmsg"></p><div class="row"><button type="button" class="btn p" data-a="pin-ok">Entra</button><button type="button" class="btn" data-a="e-no">Annulla</button></div></form>`; dlg.showModal(); }
+async function login(btn) { btn.disabled = true; $('#pmsg').textContent = '';
+  try { const u = $('#u').value.trim(), l = await call({action: 'login', username: u, pin: $('#pin').value}); lss('pc-api', {...API(), url: API().url || ARCH, token: l.token, user: l.user, lastUser: u}); await syncSites(); dlg.close(); toast(C.length + ' cantieri collegati'); }
+  catch (e) { const m = $('#pmsg'); if (m) m.textContent = e.message; btn.disabled = false; } }
+async function refresh(loud) { if (!API().token) { if (loud) askPin(); return; }
+  try { const n = await syncSites(); if (loud) toast(n ? n + ' cantieri nuovi' : 'Elenco aggiornato'); if (!dlg.open && !addSite && !addArea && !/^INPUT$/.test(document.activeElement?.tagName)) render(); }
+  catch (e) { if (e.code === 'unauthenticated') { lss('pc-api', {...API(), token: null}); if (loud) askPin(); } else if (loud) toast(e.message); } }
+
+/* ---- comandi ---- */
+const cur = () => E ? E.x : X, redraw = () => { if (E) drawDlg(); else { saveX(); render(); } };
+function step(d) { const x = cur(), v = numero(x.num); x.num = !v ? '1' : v.replace(/(\d+)(?!.*\d)/, n => String(Math.max(1, +n + d))); redraw(); }
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; addSite = addArea = false; render(); scrollTo(0, 0); return; }
+  const b = e.target.closest('[data-a]'); if (!b) return; const v = b.dataset.v;
+  switch (b.dataset.a) {
+    case 'tipo': { const x = cur(); if (x.tipo !== v) { x.tipo = v; x.num = ''; } redraw(); break; }
+    case 'num': cur().num = v; redraw(); break;
+    case 'piu': step(1); break; case 'meno': step(-1); break;
+    case 'site-ok': { const n = clean($('#ns').value); if (!n) return; const c = C.find(c => c.nome.toLowerCase() === n.toLowerCase()); if (!c) C.unshift({nome: n, aree: [], voci: {}}); saveC(); X = {...X, site: c ? c.nome : n, area: '', num: ''}; addSite = false; redraw(); break; }
+    case 'site-no': addSite = false; render(); break;
+    case 'site-new': addSite = true; render(); $('#ns')?.focus(); break;
+    case 'presenze': refresh(true); break; case 'pin-ok': login(b); break;
+    case 'area-ok': { const i = $(E ? '#e-na' : '#x-na'), x = cur(); let a = clean(i.value).toLowerCase().replace(/[a-z]+/g, w => w in PAROLE ? PAROLE[w] : w); if (/^\d+$/.test(a)) a = 'sondaggio ' + a; const c = C.find(c => c.nome === x.site); if (a) { if (c) c.aree = [...new Set([...(c.aree || []), a])]; saveC(); x.area = a; } addArea = false; redraw(); break; }
+    case 'apri': openPhoto(v); break;
+    case 'e-ok': saveEdit().catch(() => toast('Modifica non salvata: riprova')); break; case 'e-no': dlg.close(); break;
+    case 'e-del': if (confirm('Elimino questa foto dal telefono? Non si può annullare.')) { await drop([E.p]); dlg.close(); } break;
+    case 'invia': {
+      const fs = pack.files, ids = pack.ids; if (!fs || sending) return; sending = true;
+      try { if (mode === 'zip' && !IOS) { const a = document.createElement('a'); a.href = URL.createObjectURL(fs[0]); a.download = fs[0].name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } else await navigator.share({files: fs});
+        const l = F.filter(p => ids.includes(p.id)); l.forEach(p => p.sent = true); await tx('readwrite', f => { l.forEach(p => f.put(p)); }); toast('Fatto. Controlla che siano arrivate.');
+      } catch (x) { if (x?.name !== 'AbortError') alert('Il telefono non ha accettato l’invio. Prova con «Un file ZIP». Le foto restano qui.'); }
+      sending = false; render(); break; }
+    case 'rimanda': { const l = F.filter(p => p.site === X.site && p.sent); l.forEach(p => p.sent = false); await tx('readwrite', f => { l.forEach(p => f.put(p)); }); render(); break; }
+    case 'pulisci': { const l = F.filter(p => p.site === X.site && p.sent); if (confirm(`Elimino dal telefono ${l.length} foto già inviate? Prima controlla che siano arrivate.`)) { await drop(l); render(); } break; }
+  }
+});
+document.addEventListener('change', e => { const t = e.target;
+  if (t.dataset.shot) { const f = [...t.files]; t.value = ''; add(f, t.dataset.shot === '1'); }
+  else if (t.id === 'site' || t.id === 'fsite') { if (t.value === '@') { render(); refresh(true); } else if (t.value === '+') { addSite = true; render(); $('#ns')?.focus(); } else { X = {...X, site: t.value, area: '', num: ''}; addArea = false; redraw(); } }
+  else if (/^[xe]-area$/.test(t.id)) { if (t.value === '+') { addArea = true; redraw(); $(E ? '#e-na' : '#x-na')?.focus(); } else { cur().area = t.value; redraw(); } }
+  else if (/^[xe]-num$/.test(t.id) && cur().tipo !== 'altro') t.value = cur().num = numero(t.value);
+  else if (t.id === 'e-board') E.board = t.checked;
+  else if (t.id === 'mode') { mode = t.value; render(); }
+  else if (t.id === 'sigla') { CFG.sigla = clean(t.value).toUpperCase(); lss('fc-imp', CFG); render(); } });
+document.addEventListener('input', e => { if (e.target.id === 'e-num') E.x.num = e.target.value; if (e.target.id !== 'x-num') return; X.num = e.target.value; saveX(); $('#nome').innerHTML = nomeHtml(); const ok = !!label(X); m.querySelectorAll('[data-shot]').forEach(i => { i.disabled = !ok; i.parentElement.classList.toggle('off', !ok); }); });
+addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
+(async () => { render(); try { F = (await tx('readonly', f => f.getAll())) || []; } catch { alert('Questo browser non permette di conservare le foto (forse è una finestra privata). Apri l’app in una finestra normale.'); } render(); refresh(false); })();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+<script>window.AK_APP="fototel"</script><script src="../comune/guida.js"></script>
+</body></html>
