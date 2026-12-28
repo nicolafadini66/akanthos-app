@@ -27,8 +27,8 @@ button,.big{font:inherit;cursor:pointer;touch-action:manipulation}
 .big{display:grid;place-content:center;text-align:center;min-height:104px;border-radius:16px;background:var(--o);color:#fff;font-weight:700;font-size:19px;line-height:1.2;padding:8px;position:relative;overflow:hidden}
 .big.l{background:#24332e}.big svg{width:34px;height:34px;margin:0 auto 4px}.big input,.gal input{position:absolute;inset:0;opacity:0;font-size:0}.big.off{opacity:.45}
 .gal{position:relative;overflow:hidden;display:grid;place-content:center;text-align:center}
-nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:20}
-nav button{border:0;background:none;min-height:62px;font-weight:700;color:var(--mut);border-top:4px solid transparent}nav button[aria-current=page]{color:var(--b);border-color:var(--o)}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:20}
+nav button{font-size:15px;padding:0 2px;border:0;background:none;min-height:62px;font-weight:700;color:var(--mut);border-top:4px solid transparent}nav button[aria-current=page]{color:var(--b);border-color:var(--o)}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}.card h2{margin:0;font-size:17px}
 .mut{color:var(--mut);font-size:14px;margin:0}.warn{color:#9b2c1a;font-weight:700;margin:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
@@ -37,14 +37,16 @@ nav button{border:0;background:none;min-height:62px;font-weight:700;color:var(--
 .last{display:grid;grid-template-columns:84px 1fr auto;gap:10px;align-items:center;background:#e3efe7;border:2px solid var(--ok);border-radius:12px;padding:8px}.last img{width:84px;height:63px;object-fit:cover;border-radius:8px}.last b{overflow-wrap:anywhere;font-size:14px}
 ul.pv{margin:0;padding:0;list-style:none;font-size:14px}ul.pv li{padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 auto}
-dialog{border:0;border-radius:16px;padding:16px;width:min(560px,calc(100vw - 20px));max-height:90vh;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#000a}dialog form{display:grid;gap:12px}dialog img{width:100%;max-height:42vh;object-fit:contain;background:#000;border-radius:10px}
-#toast{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));pointer-events:none;transform:translateX(-50%);background:#222;color:#fff;border-radius:12px;padding:12px 16px;width:max-content;max-width:90vw;z-index:50;font-size:15px}
+dialog{border:0;border-radius:16px;padding:16px;width:min(560px,calc(100vw - 20px));max-height:90vh;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#000a}dialog form{display:grid;gap:12px}.vis{position:sticky;top:-16px;z-index:3;background:#000;border-radius:10px;overflow:auto;height:31vh;touch-action:pan-x pan-y}.vis img{display:block;width:100%;height:100%;object-fit:contain}.vis.zoom img{width:320%;height:auto;max-width:none}
+.pend{position:relative}.pend .ph{width:100%}.pend label{position:absolute;right:10px;top:10px;width:46px;height:46px;display:grid;place-items:center;background:#fffd;border-radius:12px}.pend input{width:28px;height:28px}
+.fix{position:sticky;bottom:calc(78px + env(safe-area-inset-bottom));z-index:5}
+#toast{border:0;margin:0;right:auto;bottom:auto;position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));pointer-events:none;transform:translateX(-50%);background:#222;color:#fff;border-radius:12px;padding:12px 16px;width:max-content;max-width:90vw;z-index:50;font-size:15px}
 #akG{bottom:calc(74px + env(safe-area-inset-bottom))!important}
 </style></head><body>
-<header><h1>Foto cantiere</h1><small>versione 1</small></header>
+<header><h1>Foto cantiere</h1><small>versione 2</small></header>
 <main id="m"></main>
-<nav><button data-tab="scatta">Scatta</button><button data-tab="foto">Foto</button><button data-tab="invia">Invia</button></nav>
-<dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
+<nav><button data-tab="scatta">Scatta</button><button data-tab="rinomina">Rinomina</button><button data-tab="foto">Foto</button><button data-tab="invia">Invia</button></nav>
+<dialog id="dlg"></dialog><div id="toast" role="status" popover="manual" hidden></div>
 <script src="jszip.min.js" defer></script>
 <script>
 (() => {
@@ -56,7 +58,7 @@ const lss = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catc
 const clean = s => String(s ?? '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().replace(/^[_.\s]+|[_.\s]+$/g, '');
 const nat = (a, b) => a.localeCompare(b, 'it', {numeric: true});
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-let toastT; const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 3200); };
+let toastT; const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; try { e.hidePopover(); } catch {} try { e.showPopover(); } catch {} clearTimeout(toastT); toastT = setTimeout(() => { try { e.hidePopover(); } catch {} e.hidden = true; }, 3200); };
 
 /* ---- stato: C = cantieri conosciuti, X = scelte correnti, F = foto (senza i dati pieni) ---- */
 let C = lsg('fc-cantieri', []);                 // [{nome, aree:[], voci:{tipo:[..]}}]
@@ -88,19 +90,20 @@ function learn(x) { const c = C.find(c => c.nome === x.site); if (!c) return; c.
 
 /* ---- aggiunta foto: i dati originali non vengono mai ricompressi ---- */
 async function thumbOf(file) { const u = URL.createObjectURL(file); try { const im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = u; }); const s = 360 / Math.max(im.naturalWidth, im.naturalHeight), c = document.createElement('canvas'); c.width = im.naturalWidth * s; c.height = im.naturalHeight * s; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7); } catch { return ''; } finally { URL.revokeObjectURL(u); } }
-async function add(files, board) {
-  const x = {...X}, l = label(x); files = [...files]; if (!files.length) return; if (!x.site || !l) { toast('Scegli prima cantiere e unità'); return; }
-  busy++; learn(x); let ok = 0;
+async function add(files, board, gal) {
+  const x = {...X}, l = gal ? '' : label(x); files = [...files]; if (!files.length) return; if (!gal && (!x.site || !l)) { toast('Scegli prima cantiere e unità'); return; }
+  busy++; if (!gal) learn(x); let ok = 0, k = 0;
   try { navigator.storage?.persist?.(); } catch {}
   for (const f of files) {
+    if (gal && files.length > 1) toast(`Carico le foto… ${++k}/${files.length}`);
     try {
-      const buf = await f.arrayBuffer(), ext = /heic|heif/i.test(f.type + f.name) ? 'heic' : /png/i.test(f.type) ? 'png' : /webp/i.test(f.type) ? 'webp' : 'jpg', b = base(x, board);
-      const p = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), site: x.site, area: x.area, tipo: x.tipo, num: x.num, label: l, board, base: b, n: nextN(b), ext, type: f.type || 'image/jpeg', size: buf.byteLength, t: f.lastModified || Date.now(), thumb: await thumbOf(f), sent: false};
+      const buf = await f.arrayBuffer(), ext = /heic|heif/i.test(f.type + f.name) ? 'heic' : /png/i.test(f.type) ? 'png' : /webp/i.test(f.type) ? 'webp' : 'jpg', b = gal ? '' : base(x, board);
+      const p = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), site: x.site, area: x.area, tipo: x.tipo, num: x.num, label: l, board, base: b, n: gal ? 1 : nextN(b), pend: !!gal, orig: f.name, ext, type: f.type || 'image/jpeg', size: buf.byteLength, t: f.lastModified || Date.now(), thumb: await thumbOf(f), sent: false};
       await tx('readwrite', (a, d) => { a.put(p); d.put(buf, p.id); });
-      F.push(p); last = p; ok++;
+      F.push(p); if (!gal) last = p; ok++;
     } catch (e) { alert('Questa foto NON è stata salvata' + (e?.name === 'QuotaExceededError' ? ': memoria del telefono piena. Invia le foto già fatte e poi elimina quelle inviate.' : '. Riprova a scattarla.')); break; }
   }
-  busy--; if (ok) { toast(ok === 1 ? 'Salvata: ' + fileName(last) : ok + ' foto salvate'); if (ok > 1) tab = 'foto'; } render();
+  busy--; if (ok) toast(gal ? ok + ' foto da nominare' : 'Salvata: ' + fileName(last)); render();
 }
 
 /* ---- pagine ---- */
@@ -124,16 +127,25 @@ function vScatta() {
   <div class="nome" id="nome" ${X.site && !addSite ? '' : 'hidden'}>${nomeHtml()}</div>
   <div class="shots" ${X.site && !addSite ? '' : 'hidden'}><label class="big l${ok ? '' : ' off'}">${CAM}Con lavagna<input type="file" accept="image/*" capture="environment" data-shot="1" ${ok ? '' : 'disabled'}></label>
   <label class="big${ok ? '' : ' off'}">${CAM}Senza lavagna<input type="file" accept="image/*" capture="environment" data-shot="0" ${ok ? '' : 'disabled'}></label></div>
-  ${last ? `<div class="last"><img src="${last.thumb}" alt=""><b>${esc(fileName(last))}</b><button class="btn s" data-a="apri" data-v="${last.id}">Correggi</button></div>` : ''}
-  <label class="btn gal${ok ? '' : ' off'}" ${X.site && !addSite ? '' : 'hidden'}>Scegli foto già scattate<input type="file" accept="image/*" multiple data-shot="0" ${ok ? '' : 'disabled'}></label>`;
+  ${last ? `<div class="last"><img src="${last.thumb}" alt=""><b>${esc(fileName(last))}</b><button class="btn s" data-a="apri" data-v="${last.id}">Correggi</button></div>` : ''}`;
 }
 const nomeHtml = () => label(X) ? `<small>La foto si chiamerà</small>${esc(base(X, false))}` : '<small>Scrivi il numero: qui compare il nome della foto</small>';
+const pend = () => F.filter(p => p.pend).sort((a, b) => a.t - b.t || nat(a.orig || '', b.orig || ''));
+let SEL = new Set();
+function vRinomina() {
+  const l = pend(), n = l.filter(p => SEL.has(p.id)).length;
+  return `<label class="btn p gal">Scegli le foto dalla galleria<input type="file" accept="image/*" multiple data-gal="1"></label>
+  ${l.length ? `<section class="card"><h2>${l.length} foto senza nome</h2><p class="mut">Tocca una foto per vederla grande e darle il nome. Se più foto hanno lo stesso soggetto, spuntale e dai il nome a tutte insieme.</p>
+    <div class="grid">${l.map(p => `<div class="pend"><button class="ph" data-a="nomina" data-v="${p.id}"><img src="${p.thumb}" alt="Foto senza nome"><b>Dai il nome</b></button><label aria-label="Seleziona"><input type="checkbox" data-sel="${p.id}" ${SEL.has(p.id) ? 'checked' : ''}></label></div>`).join('')}</div></section>
+    ${n ? `<button class="btn p fix" data-a="nomina-sel">Dai il nome a ${n === 1 ? 'questa foto' : 'queste ' + n + ' foto'}</button>` : ''}`
+    : '<div class="card"><p class="mut">Scegli le foto già scattate: le vedi una per una e dai il nome guardandole. Gli originali restano in galleria.</p></div>'}`;
+}
 function vFoto() {
-  const mine = F.filter(p => !X.site || p.site === X.site), g = new Map(); mine.forEach(p => { const k = folder(p); if (!g.has(k)) g.set(k, []); g.get(k).push(p); });
+  const mine = F.filter(p => !p.pend && (!X.site || p.site === X.site)), g = new Map(); mine.forEach(p => { const k = folder(p); if (!g.has(k)) g.set(k, []); g.get(k).push(p); });
   return `${siteSel()}${mine.length ? '<p class="mut">Tocca una foto per vederla, correggere il nome o eliminarla.</p>' : '<div class="card"><p class="mut">Nessuna foto per questo cantiere.</p></div>'}
   ${[...g].sort((a, b) => nat(a[0], b[0])).map(([k, l]) => `<section class="card"><h2>${esc(k)} · ${l.length}</h2><div class="grid">${l.sort((a, b) => a.t - b.t).map(p => `<button class="ph${p.sent ? ' sent' : ''}" data-a="apri" data-v="${p.id}"><img src="${p.thumb}" alt="" loading="lazy"><b>${esc(p.label)}${p.board ? ' · lavagna' : ''}${p.n > 1 ? ' · ' + p.n : ''}</b>${p.sent ? '<i>✓ inviata</i>' : ''}</button>`).join('')}</div></section>`).join('')}`;
 }
-const siteSel = () => { const s = [...new Set(F.map(p => p.site))]; return s.length > 1 || (s.length && !s.includes(X.site)) ? `<label class="f">Cantiere<select id="fsite">${s.includes(X.site) ? '' : opt('', '— scegli —', '')}${s.map(n => opt(n, n, X.site)).join('')}</select></label>` : ''; };
+const siteSel = () => { const s = [...new Set(F.filter(p => !p.pend).map(p => p.site))]; return s.length > 1 || (s.length && !s.includes(X.site)) ? `<label class="f">Cantiere<select id="fsite">${s.includes(X.site) ? '' : opt('', '— scegli —', '')}${s.map(n => opt(n, n, X.site)).join('')}</select></label>` : ''; };
 
 /* ---- invio: i file vanno preparati prima del tocco, altrimenti il telefono rifiuta la condivisione ---- */
 let pack = {key: '', files: null, ids: [], err: ''}, mode = 'foto', sending = false;
@@ -152,10 +164,10 @@ async function prepare(b) {
   if (pack === my && tab === 'invia') render();
 }
 function vInvia() {
-  const all = F.filter(p => p.site === X.site), todo = all.filter(p => !p.sent).sort((a, b) => nat(fileName(a), fileName(b))), sent = all.length - todo.length;
+  const all = F.filter(p => !p.pend && p.site === X.site), np = pend().length, todo = all.filter(p => !p.sent).sort((a, b) => nat(fileName(a), fileName(b))), sent = all.length - todo.length;
   if (!canShare) mode = 'zip';
   const bs = batches(todo), b = bs[0]; if (b) prepare(b);
-  return `${siteSel()}${!all.length ? '<div class="card"><p class="mut">Nessuna foto da inviare per questo cantiere.</p></div>' : ''}
+  return `${np ? `<div class="card"><p class="warn">${np} foto sono ancora senza nome: non partono.</p><button class="btn s" data-tab="rinomina">Dai i nomi</button></div>` : ''}${siteSel()}${!all.length ? '<div class="card"><p class="mut">Nessuna foto da inviare per questo cantiere.</p></div>' : ''}
   ${canShare && todo.length ? `<label class="f">Come le mandi<select id="mode">${opt('foto', 'Foto singole, già col nome', mode)}${opt('zip', 'Un file ZIP, già diviso in cartelle', mode)}</select></label>` : ''}
   ${b ? `<div class="card"><h2>${esc(X.site)}</h2><p class="mut">${bs.length > 1 ? `Gruppo di ${b.length} foto; ne restano ${todo.length} da inviare in ${bs.length} volte.` : `${b.length} foto da inviare.`} Controlla i nomi:</p>
     <ul class="pv">${b.map(p => `<li>${esc(mode === 'zip' ? folder(p) + ' / ' : '')}<b>${esc(fileName(p))}</b></li>`).join('')}</ul>
@@ -164,16 +176,35 @@ function vInvia() {
   ${sent ? `<div class="card"><h2>${sent} già inviate</h2><p class="mut">Restano sul telefono finché non le elimini. Prima controlla che siano arrivate nella cartella del cantiere.</p><div class="row"><button class="btn s" data-a="rimanda">Invia di nuovo</button><button class="btn s" data-a="pulisci">Elimina le inviate</button></div></div>` : ''}
   <details><summary class="mut">Usi due telefoni sullo stesso cantiere?</summary><label class="f" style="margin-top:8px">Sigla da aggiungere ai nomi di questo telefono<input type="text" id="sigla" value="${esc(CFG.sigla)}" placeholder="es. X" maxlength="6" autocomplete="off"></label><p class="mut">Così i due telefoni non creano mai lo stesso nome (us 10_X).</p></details>`;
 }
-function render() { m.innerHTML = {scatta: vScatta, foto: vFoto, invia: vInvia}[tab](); const n = F.filter(p => !p.sent).length;
-  document.querySelectorAll('nav button').forEach(b => { b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); b.textContent = {scatta: 'Scatta', foto: 'Foto', invia: 'Invia'}[b.dataset.tab] + (b.dataset.tab === 'invia' && n ? ` (${n})` : ''); }); }
+function render() { m.innerHTML = {scatta: vScatta, rinomina: vRinomina, foto: vFoto, invia: vInvia}[tab](); const n = F.filter(p => !p.sent && !p.pend).length, np = pend().length;
+  document.querySelectorAll('nav button').forEach(b => { b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); b.textContent = {scatta: 'Scatta', rinomina: 'Rinomina', foto: 'Foto', invia: 'Invia'}[b.dataset.tab] + (b.dataset.tab === 'invia' && n ? ` (${n})` : b.dataset.tab === 'rinomina' && np ? ` (${np})` : ''); }); }
 
-/* ---- correzione di una foto ---- */
+/* ---- finestra con la foto grande: per dare il nome o correggerlo ---- */
 let E = null, eUrl = '';
-async function openPhoto(id) { const p = F.find(p => p.id === id); if (!p) return; E = {p, x: {site: p.site, area: p.area, tipo: p.tipo, num: p.num}, board: p.board}; addArea = false; drawDlg(); dlg.showModal();
-  const buf = await tx('readonly', (a, d) => d.get(id)).catch(() => null); if (buf && E?.p === p) { eUrl = URL.createObjectURL(new Blob([buf], {type: p.type})); const im = dlg.querySelector('img'); if (im) im.src = eUrl; } }
-function drawDlg() { dlg.innerHTML = `<form method="dialog"><img src="${eUrl || E.p.thumb}" alt=""><b style="overflow-wrap:anywhere">${esc(fileName(E.p))}</b>${fields(E.x, 'e')}<label class="btn s" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="e-board" ${E.board ? 'checked' : ''} style="width:24px;height:24px">C’è la lavagna</label>
-  <div class="row"><button type="button" class="btn p" data-a="e-ok">Salva</button><button type="button" class="btn" data-a="e-no">Chiudi</button><button type="button" class="btn" data-a="e-del">Elimina foto</button></div></form>`; }
+async function openPhotos(ids, keep) { const ps = ids.map(id => F.find(p => p.id === id)).filter(Boolean); if (!ps.length) return; const p = ps[0];
+  E = {ps, p, i: 0, nuovo: !!p.pend, x: keep || (p.pend ? {site: X.site, area: X.area, tipo: X.tipo, num: X.num} : {site: p.site, area: p.area, tipo: p.tipo, num: p.num}), board: p.board}; addArea = false;
+  show(0); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+async function show(i) { const e = E, p = E.p = E.ps[i]; E.i = i; if (eUrl) URL.revokeObjectURL(eUrl); eUrl = ''; drawDlg();
+  const buf = await tx('readonly', (a, d) => d.get(p.id)).catch(() => null); if (buf && E === e && E.p === p) { eUrl = URL.createObjectURL(new Blob([buf], {type: p.type})); const im = dlg.querySelector('.vis img'); if (im) im.src = eUrl; } }
+const eNome = () => !E.x.site ? '<small>Scegli il cantiere</small>' : label(E.x) ? `<small>${E.ps.length > 1 ? 'Le foto si chiameranno' : 'La foto si chiamerà'}</small>${esc(base(E.x, false))}` : '<small>Scrivi il numero: qui compare il nome</small>';
+function drawDlg() { const y = dlg.scrollTop, z = dlg.querySelector('.vis.zoom'), m = E.ps.length > 1, left = E.nuovo ? pend().length - E.ps.length : 0;
+  dlg.innerHTML = `<form method="dialog"><div class="vis${z ? ' zoom' : ''}" data-a="zoom"><img src="${eUrl || E.p.thumb}" alt="Foto"></div>
+  <p class="mut" style="text-align:center">Tocca la foto per ingrandirla</p>
+  ${m ? `<div class="row"><button type="button" class="btn s" data-a="e-prev" ${E.i ? '' : 'disabled'}>‹ Prec.</button><b style="text-align:center;align-self:center">${E.i + 1} di ${E.ps.length}</b><button type="button" class="btn s" data-a="e-next" ${E.i < E.ps.length - 1 ? '' : 'disabled'}>Succ. ›</button></div>` : ''}
+  ${E.nuovo ? `<label class="f">Cantiere<select id="e-site">${opt('', '— scegli —', E.x.site)}${C.map(c => opt(c.nome, c.nome, E.x.site)).join('')}</select></label>` : `<b style="overflow-wrap:anywhere">${esc(fileName(E.p))}</b>`}
+  ${fields(E.x, 'e')}
+  ${E.nuovo ? `<div class="nome" id="e-nome">${eNome()}</div><div class="shots"><button type="button" class="big l" style="min-height:64px;border:0" data-a="e-salva" data-v="1">Salva<br>con lavagna</button><button type="button" class="big" style="min-height:64px;border:0" data-a="e-salva" data-v="0">Salva<br>senza lavagna</button></div>
+    ${left > 0 && !m ? `<p class="mut" style="text-align:center">Dopo questa ne restano ${left}</p>` : ''}<div class="row">${left > 0 && !m ? '<button type="button" class="btn s" data-a="e-salta">Salta</button>' : ''}<button type="button" class="btn s" data-a="e-no">Chiudi</button><button type="button" class="btn s" data-a="e-del">Togli dall’app</button></div>`
+  : `<label class="btn s" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="e-board" ${E.board ? 'checked' : ''} style="width:24px;height:24px">C’è la lavagna</label>
+  <div class="row"><button type="button" class="btn p" data-a="e-ok">Salva</button><button type="button" class="btn" data-a="e-no">Chiudi</button><button type="button" class="btn" data-a="e-del">Elimina foto</button></div>`}</form>`; dlg.scrollTop = y; }
 dlg.addEventListener('close', () => { if (eUrl) URL.revokeObjectURL(eUrl); eUrl = ''; E = null; addArea = false; render(); });
+async function saveNew(board) {   // dà il nome e passa alla foto successiva, tenendo le scelte
+  const {ps, x} = E, l = label(x); if (!x.site) { toast('Scegli il cantiere'); return; } if (!l) { toast('Manca il numero'); return; }
+  const b = base(x, board), up = []; let n = nextN(b); ps.forEach(p => up.push({...p, site: x.site, area: x.area, tipo: x.tipo, num: x.num, label: l, board, base: b, n: n++, pend: false}));
+  await tx('readwrite', f => { up.forEach(q => f.put(q)); }); up.forEach((q, i) => { Object.assign(ps[i], q); SEL.delete(q.id); }); learn(x); X = {...X, ...x}; saveX();
+  toast(ps.length > 1 ? ps.length + ' foto rinominate' : 'Salvata: ' + fileName(ps[0]));
+  const r = pend(); if (ps.length === 1 && r.length) { const nx = r.find(p => p.t >= ps[0].t) || r[0]; openPhotos([nx.id], {...x}); } else dlg.close();
+}
 async function saveEdit() { const {p, x, board} = E, l = label(x); if (!l) { toast('Manca il numero'); return; } const b = base(x, board), q = {...p, area: x.area, tipo: x.tipo, num: x.num, label: l, board, base: b};
   if (b.toLowerCase() !== p.base.toLowerCase()) { q.n = nextN(b, p); q.sent = false; } await putMeta(q); Object.assign(p, q); learn(x); dlg.close(); toast('Ora si chiama ' + fileName(p)); }
 const remember = p => { const k = p.base.toLowerCase(); MAX[k] = Math.max(MAX[k] || 0, p.n); lss('fc-numeri', MAX); };
@@ -214,9 +245,14 @@ document.addEventListener('click', async e => {
     case 'site-new': addSite = true; render(); $('#ns')?.focus(); break;
     case 'presenze': refresh(true); break; case 'pin-ok': login(b); break;
     case 'area-ok': { const i = $(E ? '#e-na' : '#x-na'), x = cur(); let a = clean(i.value).toLowerCase().replace(/[a-z]+/g, w => w in PAROLE ? PAROLE[w] : w); if (/^\d+$/.test(a)) a = 'sondaggio ' + a; const c = C.find(c => c.nome === x.site); if (a) { if (c) c.aree = [...new Set([...(c.aree || []), a])]; saveC(); x.area = a; } addArea = false; redraw(); break; }
-    case 'apri': openPhoto(v); break;
+    case 'apri': case 'nomina': openPhotos([v]); break;
+    case 'nomina-sel': openPhotos(pend().filter(p => SEL.has(p.id)).map(p => p.id)); break;
+    case 'zoom': b.classList.toggle('zoom'); if (b.classList.contains('zoom')) { const r = b.getBoundingClientRect(), im = b.firstElementChild; b.scrollLeft = (im.offsetWidth - r.width) * (e.clientX - r.left) / r.width; b.scrollTop = (im.offsetHeight - r.height) * (e.clientY - r.top) / r.height; } break;
+    case 'e-prev': show(E.i - 1); break; case 'e-next': show(E.i + 1); break;
+    case 'e-salva': b.disabled = true; saveNew(v === '1').catch(() => toast('Non salvata: riprova')).finally(() => b.disabled = false); break;
+    case 'e-salta': { const r = pend(), i = r.indexOf(E.p); openPhotos([r[(i + 1) % r.length].id], {...E.x}); break; }
     case 'e-ok': saveEdit().catch(() => toast('Modifica non salvata: riprova')); break; case 'e-no': dlg.close(); break;
-    case 'e-del': if (confirm('Elimino questa foto dal telefono? Non si può annullare.')) { await drop([E.p]); dlg.close(); } break;
+    case 'e-del': if (confirm(E.nuovo ? (E.ps.length > 1 ? `Tolgo queste ${E.ps.length} foto dall’app?` : 'Tolgo questa foto dall’app?') + ' L’originale resta in galleria.' : 'Elimino questa foto dall’app? Non si può annullare.')) { const l = E.ps; await drop(l); l.forEach(p => SEL.delete(p.id)); dlg.close(); } break;
     case 'invia': {
       const fs = pack.files, ids = pack.ids; if (!fs || sending) return; sending = true;
       try { if (mode === 'zip' && !IOS) { const a = document.createElement('a'); a.href = URL.createObjectURL(fs[0]); a.download = fs[0].name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } else await navigator.share({files: fs});
@@ -228,14 +264,17 @@ document.addEventListener('click', async e => {
   }
 });
 document.addEventListener('change', e => { const t = e.target;
-  if (t.dataset.shot) { const f = [...t.files]; t.value = ''; add(f, t.dataset.shot === '1'); }
+  if (t.dataset.gal) { const f = [...t.files]; t.value = ''; add(f, false, true); }
+  else if (t.dataset.sel) { t.checked ? SEL.add(t.dataset.sel) : SEL.delete(t.dataset.sel); render(); }
+  else if (t.id === 'e-site') { E.x = {...E.x, site: t.value, area: ''}; drawDlg(); }
+  else if (t.dataset.shot) { const f = [...t.files]; t.value = ''; add(f, t.dataset.shot === '1'); }
   else if (t.id === 'site' || t.id === 'fsite') { if (t.value === '@') { render(); refresh(true); } else if (t.value === '+') { addSite = true; render(); $('#ns')?.focus(); } else { X = {...X, site: t.value, area: '', num: ''}; addArea = false; redraw(); } }
   else if (/^[xe]-area$/.test(t.id)) { if (t.value === '+') { addArea = true; redraw(); $(E ? '#e-na' : '#x-na')?.focus(); } else { cur().area = t.value; redraw(); } }
   else if (/^[xe]-num$/.test(t.id) && cur().tipo !== 'altro') t.value = cur().num = numero(t.value);
   else if (t.id === 'e-board') E.board = t.checked;
   else if (t.id === 'mode') { mode = t.value; render(); }
   else if (t.id === 'sigla') { CFG.sigla = clean(t.value).toUpperCase(); lss('fc-imp', CFG); render(); } });
-document.addEventListener('input', e => { if (e.target.id === 'e-num') E.x.num = e.target.value; if (e.target.id !== 'x-num') return; X.num = e.target.value; saveX(); $('#nome').innerHTML = nomeHtml(); const ok = !!label(X); m.querySelectorAll('[data-shot]').forEach(i => { i.disabled = !ok; i.parentElement.classList.toggle('off', !ok); }); });
+document.addEventListener('input', e => { if (e.target.id === 'e-num') { E.x.num = e.target.value; const h = $('#e-nome'); if (h) h.innerHTML = eNome(); } if (e.target.id !== 'x-num') return; X.num = e.target.value; saveX(); $('#nome').innerHTML = nomeHtml(); const ok = !!label(X); m.querySelectorAll('[data-shot]').forEach(i => { i.disabled = !ok; i.parentElement.classList.toggle('off', !ok); }); });
 addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
 (async () => { render(); try { F = (await tx('readonly', f => f.getAll())) || []; } catch { alert('Questo browser non permette di conservare le foto (forse è una finestra privata). Apri l’app in una finestra normale.'); } render(); refresh(false); })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
