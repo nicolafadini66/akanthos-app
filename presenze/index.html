@@ -190,7 +190,7 @@ th.cat,td.cat{background:var(--cb)} th.cat{color:var(--cc);border-bottom:3px sol
 
 <div class="wrap">
   <header class="top">
-    <div class="brand">Presenze cantiere<small>Akanthos · versione 7 · <button type="button" class="linkbtn" id="vers" data-act="versione">Versione completa</button></small></div>
+    <div class="brand">Presenze cantiere<small>Akanthos · versione 8 · <button type="button" class="linkbtn" id="vers" data-act="versione">Versione completa</button></small></div>
     <div class="sync" id="sync"><span class="dot"></span><span>Collegamento…</span></div>
   </header>
   <nav class="tabs" id="tabs"></nav>
@@ -885,6 +885,40 @@ function situazioneBox(c) {
     ${fattTab(c)}
   </section>`;
 }
+/* Riquadro «Modifica il conteggio finale» */
+function relPreventivo(c, list) { const r = c.rettifiche; c.rettifiche = null; try { return relazioniOf(list).reduce((a, x) => a + x.eur, 0); } finally { c.rettifiche = r; } }
+function rettificheBox(c, list) {
+  const r = S.rett && S.rett.id === c.id ? S.rett : (S.rett = {id: c.id, rel: inEuro(c.rettifiche?.relazione), mostra: c.rettifiche?.mostra !== false, voci: (c.rettifiche?.voci || []).map(v => ({nome: v.nome, importo: inEuro(v.importo)}))});
+  const prev = relPreventivo(c, list), val = numIt(r.rel), attive = typeof c.rettifiche?.relazione === "number" || (c.rettifiche?.voci || []).length;
+  const diff = typeof val === "number" && !isNaN(val) ? val - prev : 0;
+  return `<section class="card" id="rett"><h3>Modifica il conteggio finale ${attive ? `<span class="tag">modificato</span>` : ""}</h3>
+    <div class="muted" style="font-size:13px">Vale per ${esc(c.nome)}. Le condizioni del preventivo in Impostazioni non cambiano.</div>
+    <div class="row" style="align-items:end">
+      <label class="f" style="flex:0 1 190px">Relazione da preventivo<input value="${prev ? esc(money(prev)) : "non prevista"}" disabled></label>
+      <label class="f" style="flex:0 1 190px">Relazione concordata €<input id="rt-rel" inputmode="decimal" value="${esc(r.rel)}" placeholder="come da preventivo"></label>
+      <div class="muted" id="rt-diff" style="flex:1 1 160px;font-size:13px;padding-bottom:10px">${diff ? (diff < 0 ? "Sconto di " : "Aumento di ") + money(Math.abs(diff)) : ""}</div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="rt-mostra" ${r.mostra ? "checked" : ""}> Mostra lo sconto nel PDF (importo del preventivo, sconto e totale). Se togli la spunta compare solo l'importo concordato.</label>
+    <b style="font-size:13px">Altre voci in più o in meno</b> <span class="muted" style="font-size:12px">per uno sconto scrivi l'importo con il meno, es. -150</span>
+    ${r.voci.map((v, i) => `<div class="row" style="align-items:end">
+      <label class="f" style="flex:3 1 240px">Voce<input data-rt="nome" data-i="${i}" value="${esc(v.nome)}" placeholder="es. Sconto, Arrotondamento"></label>
+      <label class="f" style="flex:0 1 130px">Importo €<input data-rt="importo" data-i="${i}" value="${esc(v.importo)}" placeholder="-150"></label>
+      <button class="btn sm ghost" data-act="rt-del" data-i="${i}" style="flex:0 0 auto">Rimuovi</button></div>`).join("")}
+    <div class="actions"><button class="btn sm" data-act="rt-add">+ Voce</button>
+      <button class="btn primary sm" data-act="rt-save">Salva e ricalcola</button>
+      ${attive ? `<button class="btn sm ghost" data-act="rt-reset">Torna al preventivo</button>` : ""}</div>
+  </section>`;
+}
+function rettLetta(r) {
+  const rel = numIt(r.rel); if (Number.isNaN(rel) || rel < 0) return {errore: "Relazione: scrivi un importo, per esempio 1200"};
+  const voci = []; for (const v of r.voci) { const nome = v.nome.trim(), imp = numIt(v.importo); if (!nome && imp === null) continue;
+    if (!nome) return {errore: "Manca la descrizione di una voce"}; if (imp === null || Number.isNaN(imp)) return {errore: `«${nome}»: importo non valido`}; voci.push({nome, importo: imp}); }
+  return {val: rel === null && !voci.length ? null : {relazione: rel, mostra: r.mostra, voci}}; }
+function rettDaSalvare(r, c) { const x = rettLetta(r), a = c.rettifiche || null; if (x.errore) return true;
+  const k = v => v ? JSON.stringify([v.relazione ?? null, v.mostra !== false, v.voci || []]) : "";
+  return k(x.val) !== k(a); }
+function readRett() { const r = S.rett; if (!r || !$("#rt-rel")) return r; r.rel = $("#rt-rel").value; r.mostra = $("#rt-mostra").checked;
+  document.querySelectorAll("[data-rt]").forEach(el => { r.voci[+el.dataset.i][el.dataset.rt] = el.value; }); return r; }
 function viewConto() {
   const o = S.conto; if (!o.da) { const d = new Date(); o.da = iso(new Date(d.getFullYear(), d.getMonth(), 1)); o.a = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0)); }
   const list = contoList(), s = sumEntries(list), rows = monthRows(list), LK = linesOf(s).map(x => x.k), rel = [...corpoOf(list), ...(o.relazione ? relazioniOf(list) : [])];
@@ -908,6 +942,7 @@ function viewConto() {
   </section>
   ${cSit ? situazioneBox(cSit) : `<div class="muted" style="font-size:13px">Scegli un cantiere per vedere fatturato, da fatturare e residuo dell'affidamento.</div>`}
   ${contoCategorie(s, rel, voceNames, aff, list)}
+  ${fc1 && list.length ? rettificheBox(fc1, list) : ""}
   ${rows.length ? `<div class="tablewrap"><table>
     <thead><tr><th>Periodo</th>${LK.map(k => `<th class="n cat cat-arch">${LINES[k].lab}</th><th class="n cat cat-arch">Importo</th>`).join("")}${voceNames.map(k => `<th class="n cat cat-${catVoce(k)}">${esc(k)}</th><th class="n cat cat-${catVoce(k)}">Importo</th>`).join("")}<th class="n">Totale</th></tr></thead>
     <tbody>${rows.map(r => `<tr><td>${r.periodo}</td>${LK.map(k => `<td class="n cat cat-arch">${n2(r.s.L[k]?.q || 0)}</td><td class="n cat cat-arch">${money(r.s.L[k]?.eur || 0)}</td>`).join("")}${voceNames.map(k => `<td class="n cat cat-${catVoce(k)}">${n2(r.s.voci[k]?.q || 0)}</td><td class="n cat cat-${catVoce(k)}">${money(r.s.voci[k]?.eur || 0)}</td>`).join("")}<td class="n"><b>${money(r.s.tot)}</b></td></tr>`).join("")}
@@ -1234,20 +1269,37 @@ const logoBytes = () => { try { return Uint8Array.from(atob(LOGO_B64), c => c.ch
 function meseOf(list) { const d = parse(list[0].data); return {key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: `${MESI[d.getMonth()]} ${d.getFullYear()}`}; }
 function vociArr(sum) { return Object.entries(sum.voci).map(([nome, v]) => ({nome, unita: v.unita, q: v.q, eur: v.eur, t: v.rates.length === 1 ? v.rates[0] : null})); }
 const pdfLines = sum => linesOf(sum).map(x => ({lungo: x.lungo, stat: x.stat, q: x.q, eur: x.eur, t: x.rates.length === 1 ? x.rates[0] : (x.rates.length ? null : 0)}));
+/* Rettifiche del conteggio finale, salvate nel cantiere (k.rettifiche): importo concordato per la relazione e altre voci in più o in meno.
+   Le condizioni del preventivo (k.relazione) restano quelle originali. */
+const numIt = v => { let t = String(v ?? "").trim().replace(/[€\s]/g, "").replace(/[−–]/g, "-"); if (!t) return null;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); else if (/^[+-]?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  return /^[+-]?\d+(\.\d+)?$/.test(t) ? Math.round(parseFloat(t) * 100) / 100 : NaN; };
+const inEuro = v => v === null || v === undefined || v === "" ? "" : n2(v);
+function rettificaRel(id, nome, voci) {
+  const r = cantiereById(id)?.rettifiche; if (!r || typeof r.relazione !== "number") return voci;
+  const prima = Math.round(voci.reduce((a, x) => a + x.eur, 0) * 100) / 100, diff = Math.round((r.relazione - prima) * 100) / 100;
+  if (!diff) return voci;
+  if (r.mostra === false || !voci.length) return [{cid: id, cant: nome, lab: "RELAZIONE ARCHEOLOGICA FINALE", qTxt: "a corpo", t: r.relazione, eur: r.relazione}];
+  const giu = diff < 0;
+  return [...voci, {cid: id, cant: nome, kpi: giu ? "Sconto sulla relazione archeologica" : "Integrazione relazione archeologica", lab: giu ? "SCONTO SULLA RELAZIONE ARCHEOLOGICA" : "INTEGRAZIONE RELAZIONE ARCHEOLOGICA",
+    qTxt: "a corpo", t: diff, eur: diff}];
+}
 /* Relazione archeologica finale: a corpo, oppure una percentuale (di solito 20%) delle ore o giornate complessive I+III per la tariffa del III livello */
 function relazioniOf(list) {
   const out = [];
   for (const id of [...new Set(list.map(e => e.cantiereId))]) {
-    const c = cantiereById(id), rz = c?.relazione; if (!rz || !rz.modo || rz.modo === "nessuna") continue;
-    const nome = c.nome;
-    if (rz.modo === "corpo") { const v = num(rz.importo); out.push({cid: id, lab: `RELAZIONE ARCHEOLOGICA FINALE`, cant: nome, qTxt: "a corpo", t: v, eur: v}); continue; }
+    const c = cantiereById(id), rz = c?.relazione; if (!c) continue;
+    const nome = c.nome, voci = [];
+    if (!rz || !rz.modo || rz.modo === "nessuna") { if (c.rettifiche?.relazione) out.push(...rettificaRel(id, nome, voci)); continue; }
+    if (rz.modo === "corpo") { const v = num(rz.importo); voci.push({cid: id, lab: `RELAZIONE ARCHEOLOGICA FINALE`, cant: nome, qTxt: "a corpo", t: v, eur: v}); out.push(...rettificaRel(id, nome, voci)); continue; }
     const es = list.filter(e => e.cantiereId === id), perc = num(rz.perc) || 20;
     const byU = {}; for (const e of es) { const u = unitOf(e); byU[u] = (byU[u] || 0) + (e.righe || []).reduce((a, p) => a + num(p.ore), 0); }
     for (const [u, base] of Object.entries(byU)) {
       const q = Math.round(base * perc) / 100, t = num(rz.tariffa) || rate(id, u === "giornate" ? "gIII" : "III");
-      out.push({cid: id, cant: nome, lab: `RELAZIONE ARCHEOLOGICA – ${n2(perc)}% di ${n2(base)} ${u === "giornate" ? "gg" : "h"} I+III × ${num(rz.tariffa) ? n2(num(rz.tariffa)) + " €" : "tariffa III liv."}`,
+      voci.push({cid: id, cant: nome, lab: `RELAZIONE ARCHEOLOGICA – ${n2(perc)}% di ${n2(base)} ${u === "giornate" ? "gg" : "h"} I+III × ${num(rz.tariffa) ? n2(num(rz.tariffa)) + " €" : "tariffa III liv."}`,
         qTxt: `${n2(q)} ${u === "giornate" ? "gg" : "h"}`, t, eur: Math.round(q * t * 100) / 100});
     }
+    out.push(...rettificaRel(id, nome, voci));
   }
   return out;
 }
@@ -1256,7 +1308,8 @@ function corpoOf(list) {
   const out = [];
   for (const id of [...new Set(list.map(e => e.cantiereId))]) { const c = cantiereById(id);
     for (const v of c?.corpo || []) { if (!v.nome || !num(v.prezzo)) continue; const q = num(v.q) || 1;
-      out.push({cid: id, cant: c.nome, kpi: v.nome, lab: v.nome.toUpperCase(), qTxt: n2(q), t: num(v.prezzo), eur: Math.round(q * num(v.prezzo) * 100) / 100}); } }
+      out.push({cid: id, cant: c.nome, kpi: v.nome, lab: v.nome.toUpperCase(), qTxt: n2(q), t: num(v.prezzo), eur: Math.round(q * num(v.prezzo) * 100) / 100}); }
+    for (const v of c?.rettifiche?.voci || []) if (v.nome && num(v.importo)) out.push({cid: id, cant: c.nome, kpi: v.nome, lab: v.nome.toUpperCase(), qTxt: "a corpo", t: num(v.importo), eur: num(v.importo)}); }
   return out;
 }
 function riepilogoData(list, cantiereLbl, committente, periodo, importi, relaz, generale) {
@@ -1433,7 +1486,18 @@ document.addEventListener("click", async ev => {
     case "csv": exportCsv(); break;
     case "period": { const o = t.dataset.p === "st" ? S.stat : S.conto; o.da = t.dataset.da; o.a = t.dataset.a; render(); break; }
     case "pdf-statini": exportStatini(); break;
-    case "pdf-conto": exportConto(); break;
+    case "pdf-conto": { const r = readRett(), c = r && $("#rett") && cantiereById(r.id);
+      if (c && rettDaSalvare(r, c)) { toast("Hai modifiche al conteggio non salvate: premi «Salva e ricalcola»."); $("#rett").scrollIntoView({behavior: "smooth", block: "center"}); break; }
+      exportConto(); break; }
+    case "rt-add": readRett().voci.push({nome: "", importo: ""}); render(); break;
+    case "rt-del": readRett().voci.splice(+t.dataset.i, 1); render(); break;
+    case "rt-reset": { if (!arm(t, "rt", "Tocca ancora per togliere le modifiche")) break; const c = cantiereById(S.rett.id); delete c.rettifiche; S.rett = null;
+      try { await store.saveCfg(); toast("Conteggio come da preventivo"); } catch (e) { toast(errMsg(e)); } render(); break; }
+    case "rt-save": { const r = readRett(), c = cantiereById(r.id), x = rettLetta(r);
+      if (x.errore) { toast(x.errore); break; }
+      if (x.val) c.rettifiche = x.val; else delete c.rettifiche;
+      if (x.val && typeof x.val.relazione === "number") S.conto.relazione = true;
+      S.rett = null; try { await store.saveCfg(); toast("Conteggio aggiornato"); } catch (e) { toast(errMsg(e)); } render(); break; }
     case "f-annulla": { const c = cantiereById(S.conto.cantiere), f = c && fattureOf(c).find(x => x.k === t.dataset.fk); if (!f) break;
       if (!arm(t, "fa-" + f.k, "Confermi?")) break;
       try { for (const e of f.es) await store.patchEntry(e.id, {contabilizzato: null, fattura: null}); toast("Giornate riportate da fatturare"); } catch (e) { toast(errMsg(e)); } render(); break; }
@@ -1644,6 +1708,8 @@ function collectPers() { S.cfg.persone.forEach((p, i) => { const n = $(`#p-nome-
 function collectVoci() { S.cfg.voci.forEach((v, i) => { const n = $(`#v-nome-${i}`); if (!n) return; v.nome = n.value.trim(); v.unita = $(`#v-un-${i}`).value; v.tariffa = num($(`#v-t-${i}`).value); const ct = $(`#v-cat-${i}`); if (ct) v.categoria = ct.value; }); }
 
 document.addEventListener("change", ev => {
+  if (ev.target.closest?.("#rett")) { const r = readRett(), c = cantiereById(r.id), v = numIt(r.rel), d = typeof v === "number" && !isNaN(v) ? v - relPreventivo(c, contoList()) : 0;
+    $("#rt-diff").textContent = d ? (d < 0 ? "Sconto di " : "Aumento di ") + money(Math.abs(d)) : ""; return; }
   const t = ev.target;
   if (t.id === "o-in" || t.id === "o-fi" || t.id === "o-pa") {
     readForm(); const h = oreDaOrario(S.form.orario);
